@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Life</title>
+<meta name="theme-color" content="#ffd23f">
+<meta name="description" content="The app that wants you to close it. Life gets friends off their phones and out together.">
+<meta property="og:title" content="Life"><meta property="og:description" content="The app that wants you to close it."><meta property="og:image" content="docs/cover.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Life">
+<style>body{margin:0;background:#ffd23f;color:#1d1830}.night body{background:#2a2140;color:#fff4d6}</style>
+<link rel="stylesheet" href="css/app.css">
+<link rel="modulepreload" href="js/app.js"><link rel="modulepreload" href="js/lib.js"><link rel="modulepreload" href="js/art.js"><link rel="modulepreload" href="js/store.js"><link rel="modulepreload" href="js/clean.js"><link rel="modulepreload" href="js/model.js"><link rel="modulepreload" href="js/data.js"><link rel="modulepreload" href="js/intro.js"><link rel="modulepreload" href="js/chat.js"><link rel="modulepreload" href="js/buddy.js"><link rel="modulepreload" href="js/plan.js"><link rel="modulepreload" href="js/moments.js"><link rel="modulepreload" href="js/media.js"><link rel="modulepreload" href="js/friends.js"><link rel="modulepreload" href="js/play.js"><link rel="modulepreload" href="js/seek.js"><link rel="modulepreload" href="js/settings.js"><link rel="modulepreload" href="js/notify.js"><link rel="modulepreload" href="vendor/preact.js"><link rel="modulepreload" href="vendor/hooks.js"><link rel="modulepreload" href="vendor/htm.js">
+<script>
+// day or night before the first paint: my own setting wins, then the viewer's theme, then the phone's
+{const r=document.documentElement,q=matchMedia('(prefers-color-scheme:dark)');let l='',g='';try{l=localStorage.getItem('life-look')||'';g=localStorage.getItem('life-ground')||''}catch{}
+if(g)r.dataset.ground=g;const set=()=>r.classList.toggle('night',(l||r.dataset.theme||(q.matches?'dark':'light'))==='dark');
+window.lifeLook=(a,b)=>{l=a;try{localStorage.setItem('life-look',a);localStorage.setItem('life-ground',b)}catch{}set();const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()};
+set();q.addEventListener?.('change',set);new MutationObserver(set).observe(r,{attributes:true,attributeFilter:['data-theme']})}
+</script></head><body>
+<div id="app"><div style="height:100vh;display:grid;place-content:center;font:800 84px/1 'Baloo 2',ui-rounded,system-ui,sans-serif;letter-spacing:-.03em">life</div></div>
+<noscript><p style="padding:20px;font:18px system-ui">Life needs JavaScript to run.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body></html>

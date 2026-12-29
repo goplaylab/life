@@ -1,0 +1,13 @@
+{
+  "name": "life",
+  "version": "1.0.0",
+  "description": "The app that wants you to close it. Life gets friends off their phones and out together.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

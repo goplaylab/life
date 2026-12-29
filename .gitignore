@@ -1,0 +1,5 @@
+# everybody's profiles, chats and photos. Never upload these
+life-data/
+data/
+node_modules/
+.DS_Store
