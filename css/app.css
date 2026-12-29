@@ -2907,3 +2907,62 @@ a.btn {
   text-align: center;
   line-height: 1.15;
 }
+
+.topicbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.9rem;
+  margin-top: 0.4rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+.topicbar small {
+  flex: 1;
+  text-align: right;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topicbar b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deal {
+  flex: none;
+  background: #ff5a3c;
+  color: #1d1830;
+  font-weight: 800;
+  padding: 0.25rem 0.7rem;
+  border-radius: 0.8rem;
+}
+.chips.scrollx {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.3rem;
+}
+.chips.scrollx .chip {
+  flex: none;
+}
+.chips.topics {
+  max-height: 15rem;
+  overflow-y: auto;
+}
+.placerow > .icon {
+  flex: none;
+}
+.placerow > span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.placerow b,
+.placerow small {
+  display: block;
+}

@@ -150,7 +150,8 @@ export const accept = (id, more = []) => {
   nowFriends(l.a === me() ? l.b : l.a);
 };
 // On our own server and on Firebase my invite link carries a key that only I hand out. Whoever comes with it is my friend at once
-export const inviteLink = () => {
+export const inviteLink = (g) => {
+  if (g) patch('me', 'invite', { g: { [g]: Date.now() } }); // whoever comes with it may join this group
   const old = D.me.get('invite');
   if (info.fire) {
     // a key works for a week, so a link that got around doesn't let people in forever
@@ -160,7 +161,32 @@ export const inviteLink = () => {
       patch('me', 'invite', { k, at: Date.now() });
     }
   } else if (!old?.k) patch('me', 'invite', { k: rid(10) });
-  return `${info.link}-${my().u}-${D.me.get('invite').k}`;
+  return `${info.link}-${my().u}-${D.me.get('invite').k}${g ? '-' + g : ''}`;
+};
+const letInAlready = new Set(); // news from the server can be a moment behind, so nobody gets announced twice
+const joining = () =>
+  [...D.links]
+    .filter(([, l]) => l.ok && l.j && (l.a === me() || l.b === me()))
+    .map(([id, l]) => ({ id, l, g: l.j, u: l.a === me() ? l.b : l.a }))
+    .filter(
+      (x) =>
+        D.me.get('invite')?.g?.[x.g] > Date.now() - 8 * 864e5 &&
+        G(x.g)?.m.includes(me()) &&
+        !G(x.g).m.includes(x.u) &&
+        !!P(x.u).u &&
+        !letInAlready.has(x.id + x.g),
+    );
+export const joiners = () =>
+  joining()
+    .map((x) => x.id)
+    .join();
+export const letIn = () => {
+  for (const { id, l, g, u } of joining()) {
+    letInAlready.add(id + g);
+    patch('groups', g, { m: [...G(g).m, u] });
+    patch('links', id, { s: [...new Set([...l.s, G(g).t])] });
+    say(g, `${P(u).n} joined`, { quiet: 1 });
+  }
 };
 export const withKey = () =>
   asked()
@@ -294,14 +320,14 @@ export const myGroups = () =>
 export const G = (id) => D.groups.get(id);
 export const others = (g) => (g?.m || []).filter((x) => x !== me());
 export const groupName = (g) => (g?.dm ? nameOf(others(g)[0]) : g?.t || 'Group');
-export function makeGroup(t, ids, c = 0) {
+export function makeGroup(t, ids, c = 0, n = '') {
   const demo = ids.some(isDemo);
   if (demo && ids.some((i) => !isDemo(i))) {
     toast("Sample friends can't join a real group");
     return null;
   }
   const id = newId(demo);
-  put('groups', id, { t, m: [me(), ...ids], by: me(), at: Date.now(), c, ...(demo && { demo: true }) });
+  put('groups', id, { t, m: [me(), ...ids], by: me(), at: Date.now(), c, ...(n && { n }), ...(demo && { demo: true }) });
   if (demo) setDay(id, { cap: me(), at: Date.now() });
   else claimCrown(id, [me(), ...ids]);
   return id;

@@ -53,6 +53,7 @@ import { openChat } from './chat.js';
 import { openPlan } from './plan.js';
 import { show } from './moments.js';
 import { MyRank, hoursTogether } from './bonds.js';
+import { DealNews } from './nearby.js';
 
 export const VERSION = '1.0';
 const saveMe = (part) => patch('profiles', me(), part);
@@ -340,7 +341,7 @@ function WhoSees() {
   return html`<${Sheet} title="Who can see what?">${R.map(([t, d]) => html`<div key=${t}><h3>${t}</h3><p>${d}</p></div>`)}<div class="card soft"><p>${info.fire ? 'Everything is kept on Firebase, a service by Google, in the EU. Its rules only hand out what is meant for you. Whoever runs this Life could open the database, so keep real secrets out of it.' : info.own ? 'Everything is kept on the computer that runs this Life. Whoever owns it could open its files. Everyone else only gets what is meant for them.' : info.mode === 'shared' ? 'Only you can change your profile, check-in, comments and answers. Still, this is an early version: everyone invited as Editor could technically dig up shared chats, budgets and uploads behind the scenes. Invite people you trust, and keep secrets out of it.' : 'Right now everything stays in this browser.'}</p></div><//>`;
 }
 // a code to scan is quicker than an address to type
-function Qr({ text }) {
+export function Qr({ text }) {
   const [m, set] = useState(null);
   useEffect(() => {
     let on = true;
@@ -424,7 +425,7 @@ export function Activity() {
     }
     openPerson(x.u);
   };
-  return html`<${Sheet} title="What's new">${!l.length && html`<p>All quiet. That's a good sign, go outside.</p>`}<div style="padding-left:.35rem">${l.map((x, i) => html`<div key=${i} style=${x.at > old ? '' : 'opacity:.75'}><button class="person" onClick=${() => tap(x)}><${Avatar} p=${V(x.u)} size=${46} ring=${x.at > old ? 'new' : ''} /><span style="padding-left:.2rem"><b>${isDemo(x.u) && !knows(x.u) ? P(x.u).n : nameOf(x.u)}</b><span style="font-weight:500;overflow-wrap:anywhere">${T[x.k](x)}</span><small>${ago(x.at)}</small></span></button>${x.k === 'req' && D.links.get(x.r.id) && !D.links.get(x.r.id).ok && html`<div class="row" style="padding-bottom:.6rem"><button class="soft mini" onClick=${() => decline(x.r.id)}>Not now</button><button class="go mini" onClick=${() => accept(x.r.id)}>Accept</button></div>`}</div>`)}</div>${
+  return html`<${Sheet} title="What's new"><${DealNews} />${!l.length && html`<p>All quiet. That's a good sign, go outside.</p>`}<div style="padding-left:.35rem">${l.map((x, i) => html`<div key=${i} style=${x.at > old ? '' : 'opacity:.75'}><button class="person" onClick=${() => tap(x)}><${Avatar} p=${V(x.u)} size=${46} ring=${x.at > old ? 'new' : ''} /><span style="padding-left:.2rem"><b>${isDemo(x.u) && !knows(x.u) ? P(x.u).n : nameOf(x.u)}</b><span style="font-weight:500;overflow-wrap:anywhere">${T[x.k](x)}</span><small>${ago(x.at)}</small></span></button>${x.k === 'req' && D.links.get(x.r.id) && !D.links.get(x.r.id).ok && html`<div class="row" style="padding-bottom:.6rem"><button class="soft mini" onClick=${() => decline(x.r.id)}>Not now</button><button class="go mini" onClick=${() => accept(x.r.id)}>Accept</button></div>`}</div>`)}</div>${
     info.own &&
     !obstacle() &&
     Notification.permission === 'default' &&

@@ -67,6 +67,8 @@ import { hear, realPlan, err, halt } from './buddy.js';
 import { shrink } from './media.js';
 import { openPerson, AddFriends } from './friends.js';
 import { show } from './moments.js';
+import { TopicBar, TopicField, GroupInvite, canInvite, topic } from './nearby.js';
+import { Qr } from './settings.js';
 
 const bottom = () => {
   const m = document.getElementById('main');
@@ -109,9 +111,9 @@ function Room({ g, gs }) {
         html`<button class="pill" key=${x.id} aria-pressed=${String(x.id === g.id)} onClick=${() => {
           ui.sub.chat = x.id;
           bump();
-        }}><${Faces} ps=${others(x).map(V)} size=${30} max=${3} /><span>${cut(groupName(x), 18)}</span>${x.id !== g.id && unread(x.id) ? html`<i class="un" title="New messages"></i>` : ''}</button>`,
+        }}><${Faces} ps=${others(x).map(V)} size=${30} max=${3} /><span>${topic(x.n) ? topic(x.n).e + ' ' : ''}${cut(groupName(x), 18)}</span>${x.id !== g.id && unread(x.id) ? html`<i class="un" title="New messages"></i>` : ''}</button>`,
     )}<button class="pill add" aria-label="New group" onClick=${() => openSheet(NewGroup)}><${Icon} n="plus" size=${22} /></button></div>
-    ${!g.dm && html`<${TodayBar} g=${g} />`}</div>
+    ${!g.dm && html`<${TodayBar} g=${g} /><${TopicBar} g=${g} />`}</div>
     <div class="log" role="log" aria-label=${`Chat with ${groupName(g)}`} ref=${box}>
       ${g.demo && !g.dm && html`<p class="sep">Sample friends. They answer by themselves.</p>`}${!n && !g.demo && html`<p class="sep">Say something. Or plan something.</p>`}
       ${l.map((m, i) => html`<${Bubble} key=${m.i} m=${m} last=${l[i - 1]} next=${l[i + 1]} g=${g} />`)}
@@ -414,14 +416,18 @@ export function PickFriends({ value, onChange, demoOnly }) {
 export function NewGroup({ name = '', ids = [] }) {
   const [t, set] = useState(name),
     [m, setM] = useState(ids),
+    [n, setN] = useState(''),
+    link = !!info.net && !m.some(isDemo),
+    call = t.trim() || (n ? cut(`${topic(n).n} crew`, 28) : ''),
     c = D.groups.size % 10;
-  return html`<${Sheet} title="New group"><div><label for="gname">What's it called?</label><input id="gname" class="fld" maxlength="28" placeholder="Ski crew" value=${t} onInput=${(e) => set(e.target.value)} /></div><div class="stack tight"><b>Who's in?</b><${PickFriends} value=${m} onChange=${setM} /></div>
-    <button class="go" disabled=${!t.trim() || !m.length} onClick=${() => {
-      const id = makeGroup(t.trim(), m, c);
+  return html`<${Sheet} title="New group" tall><${TopicField} value=${n} onChange=${setN} /><div><label for="gname">What's it called?</label><input id="gname" class="fld" maxlength="28" placeholder=${n ? call : 'Ski crew'} value=${t} onInput=${(e) => set(e.target.value)} /></div><div class="stack tight"><b>Who's in?</b><${PickFriends} value=${m} onChange=${setM} /></div>
+    <button class="go" disabled=${!call || (!m.length && !link)} onClick=${() => {
+      const id = makeGroup(call, m, c, n);
       if (id) {
         blip('win');
         openChat(id);
-        toast(`${t.trim()} is ready`);
+        toast(`${call} is ready`);
+        if (link) openSheet(GroupInvite, { id, Qr, copy: copyText });
       }
     }}>Create group</button><button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" /> Add someone new</button><//>`;
 }
@@ -436,6 +442,8 @@ function GroupInfo({ id }) {
     save({ t: t.trim() });
     toast('Renamed');
   }}>Save</button></div></div>
+    ${!g.dm && html`<${TopicField} value=${g.n} onChange=${(n) => save({ n })} />`}
+    ${canInvite(id) && html`<button class="go withicon" onClick=${() => openSheet(GroupInvite, { id, Qr, copy: copyText })}><${Icon} n="share" size=${22} /> Invite people with a link</button>`}
     <div>${g.m.map((u) => html`<button class="person" key=${u} onClick=${() => u !== me() && openPerson(u)}><${Avatar} p=${V(u)} size=${44} /><span><b>${nameOf(u)}</b><small>${P(u).u ? '@' + P(u).u : ''}</small></span></button>`)}</div>
     ${
       rest.length > 0 &&

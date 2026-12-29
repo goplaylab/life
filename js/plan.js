@@ -346,18 +346,18 @@ function Rate({ p, flat }) {
 }
 
 // ---------- new plan or routine
-function NewPlan({ weekly = false, title = '', who = null }) {
+export function NewPlan({ weekly = false, title = '', who = null, group = '', where = '' }) {
   const gs = myGroups().filter((g) => !g.dm),
     days = week(),
     [t, setT] = useState(title),
     [w, setW] = useState(weekly),
-    [g, setG] = useState(who ? '' : gs[0]?.id || ''),
+    [g, setG] = useState(who ? '' : group || gs[0]?.id || ''),
     [m, setM] = useState(who || []),
     [d, setD] = useState(days[Math.min(1, days.length - 1)]),
     [rep, setRep] = useState([]),
     [a, setA] = useState('18:00'),
     [len, setLen] = useState(120),
-    [place, setPlace] = useState('');
+    [place, setPlace] = useState(where);
   const ids = g ? G(g)?.m || [] : [me(), ...m],
     ideas = [...new Set(ids.flatMap((u) => P(u).a?.ints || []))]
       .map((k) => [k, ids.filter((u) => P(u).a?.ints?.includes(k)).length])

@@ -103,9 +103,9 @@ export async function fireStore(onDown) {
   }
   const me = user.uid;
   // an invite: who handed it out, with a key that makes us friends right away
-  const inv = /^#hi-([a-z][a-z0-9_.]{2,15})-([a-z0-9]{10,24})$/i.exec(location.hash);
+  const inv = /^#hi-([a-z][a-z0-9_.]{2,15})-([a-z0-9]{10,24})(?:-([a-z0-9]{12}))?$/i.exec(location.hash);
   if (inv) {
-    keep('life-by', JSON.stringify({ u: inv[1].toLowerCase(), k: inv[2] }));
+    keep('life-by', JSON.stringify({ u: inv[1].toLowerCase(), k: inv[2], ...(inv[3] && { g: inv[3] }) }));
     history.replaceState(null, '', location.pathname);
   }
 

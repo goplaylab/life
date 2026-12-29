@@ -62,12 +62,14 @@ const SHAPE = {
     const a = id(v.a),
       b = id(v.b);
     if (!a || !b || a === b || [a, b].sort().join('~') !== k || (v.by !== a && v.by !== b)) return null;
+    const join = Array.isArray(v.s) && v.s.find((x) => /^g:[a-z0-9]{6,20}$/.test(x));
     return {
       a,
       b,
       by: v.by,
       ok: v.ok === true,
-      s: arr(v.s, 12, (x) => str(x, 60).trim()),
+      s: arr(v.s, 12, (x) => !/^g:/.test(x) && str(x, 60).trim()),
+      ...(join && { j: join.slice(2) }), // came with the invite to this group
       at: time(v.at),
       ...(v.okAt && { okAt: time(v.okAt) }),
       ...(v.k && { k: str(v.k, 24) }),
@@ -83,6 +85,7 @@ const SHAPE = {
       by: id(v.by),
       at: time(v.at),
       c: int(v.c, 0, 9),
+      ...(v.n && !v.dm && { n: str(v.n, 40) }), // what it's about, see topics.js
       ...(v.dm === true && { dm: true }),
     };
   },

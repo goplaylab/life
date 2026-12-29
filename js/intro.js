@@ -212,7 +212,9 @@ export function Intro({ redo }) {
     if (crowd && inv && inv !== d.u && !nameRule(inv)) {
       await info.fire?.find([inv]);
       const id = byName(inv);
-      id ? askFriend(id, ['Life invite'], by?.u === inv ? by.k : '') : addContact(inv, ['Life invite']);
+      id
+        ? askFriend(id, ['Life invite', ...(by?.u === inv && by.g ? ['g:' + by.g] : [])], by?.u === inv ? by.k : '')
+        : addContact(inv, ['Life invite']);
     }
     try {
       localStorage.removeItem(KEY);

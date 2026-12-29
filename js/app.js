@@ -13,6 +13,8 @@ import {
   waitingHere,
   contacts,
   withKey,
+  joiners,
+  letIn,
   accept,
   askFriend,
   byName,
@@ -28,6 +30,7 @@ import { Friends } from './friends.js';
 import { Play, playTitle } from './play.js';
 import { running, engine, callFor } from './seek.js';
 import { bondNews, celebrate } from './bonds.js';
+import { dealNews } from './nearby.js';
 import { sharing, beacon, hide, leftOn } from './map.js';
 import { Me, Activity, Pause, tooLong } from './settings.js';
 
@@ -76,6 +79,10 @@ function App() {
   useEffect(() => {
     if (keyed) keyed.split(',').forEach((id) => accept(id));
   }, [keyed]); // with the link from my own phone
+  const joined = my()?.u && info.net ? joiners() : '';
+  useEffect(() => {
+    if (joined) letIn();
+  }, [joined]); // with the link to one of my groups
   const hunt = my()?.u && !ui.booting && info.net ? running() : '';
   useEffect(() => {
     if (!hunt) return;
@@ -96,7 +103,7 @@ function App() {
   }, [look]); // whose link was it?
   useEffect(() => {
     if (!host) return;
-    if (host !== info.uid && !isFriend(host)) askFriend(host, [], by.k);
+    if (host !== info.uid && (by.g || !isFriend(host))) askFriend(host, by.g ? ['g:' + by.g] : [], by.k);
     info.net.met();
   }, [host]); // I scanned a friend's code
   if (info.gate || (ui.back && !my()?.u)) return html`<${Gate} /><${Toasts} />`;
@@ -109,7 +116,7 @@ function App() {
     sub = ui.sub[t],
     Screen = t === 'me' ? Me : TABS.find((x) => x[0] === t)[3],
     deep = t !== 'chat' && !!sub,
-    n = news(),
+    n = news() + dealNews().length,
     chats = myGroups()
       .filter((g) => g.id !== ui.sub.chat || t !== 'chat')
       .reduce((s, g) => s + (unread(g.id) ? 1 : 0), 0),

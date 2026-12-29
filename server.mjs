@@ -639,7 +639,7 @@ const OPEN = /^(index\.html|sw\.js|manifest\.webmanifest|(css|js|vendor|fonts|ic
 const inline = [...fs.readFileSync(path.join(HERE, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)]
   .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`)
   .join(' ');
-const CSP = `default-src 'self'; script-src 'self' ${inline}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
+const CSP = `default-src 'self'; script-src 'self' ${inline}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self' blob: https://overpass-api.de; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
 
 const small = (req) => /\bgzip\b/.test(req?.headers['accept-encoding'] || '');
 const json = (res, x, status = 200, req = null) => {
