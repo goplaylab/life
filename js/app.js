@@ -27,6 +27,7 @@ import { Moments, Viewer, Add } from './moments.js';
 import { Friends } from './friends.js';
 import { Play, playTitle } from './play.js';
 import { running, engine, callFor } from './seek.js';
+import { bondNews, celebrate } from './bonds.js';
 import { sharing, beacon, hide, leftOn } from './map.js';
 import { Me, Activity, Pause, tooLong } from './settings.js';
 
@@ -114,7 +115,7 @@ function App() {
       .reduce((s, g) => s + (unread(g.id) ? 1 : 0), 0),
     badge = {
       chat: chats,
-      friends: requestsIn().length,
+      friends: requestsIn().length + bondNews(),
       moments: storyRings().rest.filter((r) => r.fresh).length ? '•' : 0,
       play: info.net && callFor() ? 1 : hunt ? '•' : 0,
     };
@@ -149,6 +150,8 @@ async function start(kept) {
     }
   };
   if (info.fire) daily();
+  setTimeout(celebrate, 5000);
+  setInterval(celebrate, 20000); // a new badge or rank?
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       daily();

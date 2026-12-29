@@ -13,6 +13,7 @@ const FILES = [
   'js/account.js',
   'js/app.js',
   'js/art.js',
+  'js/bonds.js',
   'js/buddy.js',
   'js/chat.js',
   'js/clean.js',

@@ -89,6 +89,9 @@ service cloud.firestore {
       allow update: if me() in [old().a, old().b] && changed().hasOnly(['ok', 'okAt', 's', 'k'])
         && neu().s is list && neu().s.size() <= 40
         && (neu().ok == old().ok || (neu().ok == true && (old().by != me() || invited())));
+      // brother, father, teammate: each of us only fills in our own side
+      allow update: if me() in [old().a, old().b] && changed().hasOnly(['r'])
+        && neu().r.diff(old().get('r', {})).affectedKeys().hasOnly([me()]);
       allow delete: if me() in [old().a, old().b];
       function other() { return neu().a == me() ? neu().b : neu().a; }
       function invited() {

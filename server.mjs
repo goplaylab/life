@@ -197,6 +197,10 @@ const seeks = (g, u) => !!g.seek?.includes(u) || !!g.got?.[u];
 const outside = new WeakMap();
 const view = (me, c, id, d) => {
   // where somebody is when they're free is for friends, not for everyone in a group with them
+  if (c === 'links' && d.r && d.a !== me && d.b !== me) {
+    const { r, ...rest } = d; // who is whose brother is between the two of them
+    return rest;
+  }
   if (c === 'status' ? id === me || friends(me, id) : c !== 'profiles' || knows(me, id)) return d;
   if (!outside.has(d)) {
     const { n, ph, p, free, ...rest } = d;
@@ -237,6 +241,7 @@ function mayWrite(me, c, id, old, neu) {
       if (!neu) return true;
       if (neu.a !== a || neu.b !== b || !col('profiles').has(a) || !col('profiles').has(b)) return false;
       if (!old) return neu.by === me && neu.ok !== true;
+      if (!same(old.r?.[me === a ? b : a], neu.r?.[me === a ? b : a])) return false; // who I am to them is theirs to say
       return neu.by === old.by && (neu.ok === old.ok || (neu.ok === true && old.by !== me)); // only the other one can say yes
     }
     case 'groups':

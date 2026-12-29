@@ -26,6 +26,7 @@ import {
 } from './lib.js';
 import { Icon, Avatar, FaceAt } from './art.js';
 import { D, info, put, patch, del } from './store.js';
+import { countGame } from './bonds.js';
 import { me, my, P, V, nameOf, knows, myGroups, groupName, friendsOf, isDemo, say, seen, markSeen } from './model.js';
 
 const MIN = 6e4;
@@ -180,6 +181,7 @@ export function engine(id) {
     clearInterval(beat);
     navigator.geolocation.clearWatch(watch);
     const g = D.games.get(id);
+    if (g?.end) countGame(g, id);
     if (D.spots.has(me())) del('spots', me()).catch(() => {});
     // and the last place of somebody whose phone is asleep already
     if (info.fire && g?.end) for (const [u, s] of D.spots) if (u !== me() && s.game === id) del('spots', u).catch(() => {});

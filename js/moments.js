@@ -33,6 +33,7 @@ import {
 } from './lib.js';
 import { Icon, Avatar, Faces, Scene, INTRO, Face, Img } from './art.js';
 import { info, upload, mediaSrc, patch } from './store.js';
+import { hoursTogether } from './bonds.js';
 import {
   me,
   my,
@@ -62,7 +63,6 @@ import {
   dmWith,
   say,
   report,
-  hoursTogether,
 } from './model.js';
 import { HUNT } from './data.js';
 import { shrink, openVideo, cleanVideo, convert, canConvert, MB, MAXS, MAXV } from './media.js';

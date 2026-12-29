@@ -70,7 +70,8 @@ const SHAPE = {
       s: arr(v.s, 12, (x) => str(x, 60).trim()),
       at: time(v.at),
       ...(v.okAt && { okAt: time(v.okAt) }),
-      ...(v.k && { k: str(v.k, 12) }),
+      ...(v.k && { k: str(v.k, 24) }),
+      ...(v.r && { r: map(v.r, 2, (x) => str(x, 16)) }), // brother, father, teammate ...
     };
   },
   groups(v) {
@@ -210,6 +211,7 @@ const SHAPE = {
       by: v.by,
       alt: arr(v.alt, 7, (x) => (x >= 0 && x <= 6 ? x + 1 : 0)).map((x) => x - 1),
       at: time(v.at),
+      ...(v.log === true && { log: true }),
     };
   },
   // hide and seek: [latitude, longitude]

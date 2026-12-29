@@ -35,7 +35,6 @@ import {
   setPref,
   friendsOf,
   memories,
-  hoursTogether,
   blocked,
   unblock,
   activity,
@@ -53,6 +52,7 @@ import { openPerson, AddFriends } from './friends.js';
 import { openChat } from './chat.js';
 import { openPlan } from './plan.js';
 import { show } from './moments.js';
+import { MyRank, hoursTogether } from './bonds.js';
 
 export const VERSION = '1.0';
 const saveMe = (part) => patch('profiles', me(), part);
@@ -66,6 +66,7 @@ export function Me() {
     ${info.fire && html`<${Password} short />`}
     <div class="row"><button class="go withicon" onClick=${() => openSheet(EditMe)}><${Icon} n="edit" size=${22} /> Edit profile</button><button class="soft withicon" onClick=${() => go('me', 'settings')}><${Icon} n="gear" size=${22} /> Settings</button></div>
     <div class="card stats"><div><b>${n}</b><small>${n === 1 ? 'friend' : 'friends'}</small></div><div><b>${hoursTogether()}</b><small>hours together this month</small></div><div><b>${pics.length}</b><small>${pics.length === 1 ? 'moment' : 'moments'} shared</small></div></div>
+    <${MyRank} />
     <div class="card stack tight"><div class="between"><h2>What I'm into</h2><button class="soft mini" onClick=${() => {
       ui.redo = true;
       bump();

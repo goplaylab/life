@@ -504,7 +504,7 @@ export const pick = (gid, p, quiet) => {
 // ---------- plans: one evening or every week
 export const members = (p) => (p.g ? G(p.g)?.m : p.m) || [];
 const real = (p) => (p.g ? !!G(p.g) && mineToo(G(p.g)) : p.by === me() || isDemo(p.id) || isFriend(p.by));
-export const plansMine = () => [...D.plans].map(([id, p]) => ({ ...p, id })).filter((p) => members(p).includes(me()) && !p.off && real(p));
+export const plansMine = () => [...D.plans].map(([id, p]) => ({ ...p, id })).filter((p) => !p.log && members(p).includes(me()) && !p.off && real(p));
 export const rsvp = (pid, u) =>
   D.rsvps.get(u)?.r?.[pid]?.s || (u === me() ? D.rsvps.get('demo.me')?.r?.[pid]?.s : null) || (D.plans.get(pid)?.by === u ? 'in' : null);
 export const answer = (pid, s) => {
@@ -664,15 +664,6 @@ export const editWish = (x, part) => {
 // guess the fun before, rate it after. Private
 export const fun = () => D.me.get('fun')?.l || {};
 export const setFun = (pid, part) => patch('me', 'fun', { l: { [pid]: { t: D.plans.get(pid)?.t || '', at: Date.now(), ...part } } });
-export const hoursTogether = (m = dkey().slice(0, 7)) => {
-  const now = m === dkey().slice(0, 7),
-    mine =
-      plansMine()
-        .filter((p) => !p.rep && p.d.startsWith(m) && over(p) && ['in', 'short'].includes(rsvp(p.id, me())))
-        .reduce((s, p) => s + (rsvp(p.id, me()) === 'short' ? 20 : p.b - p.a), 0) / 60;
-  return Math.round(mine) + (now && samplesOn() ? 31 : 0);
-};
-
 // ---------- moments
 const DAYMS = 864e5;
 export const isStoryLive = (m) => m.story && Date.now() - m.at < DAYMS;
