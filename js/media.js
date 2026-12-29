@@ -25,7 +25,7 @@ export async function openImage(file) {
   return { img, url, w: img.naturalWidth, h: img.naturalHeight };
 }
 // drawing it again drops the location and camera details stored in the file
-export async function shrink(file, max = 1600) {
+export async function shrink(file, max = 1600, q) {
   const { img, url, w, h } = await openImage(file),
     k = Math.min(1, max / Math.max(w, h)),
     c = canvas(w * k, h * k),
@@ -34,7 +34,7 @@ export async function shrink(file, max = 1600) {
   g.fillRect(0, 0, c.width, c.height);
   g.drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  return { blob: await toBlob(c), w: c.width, h: c.height };
+  return { blob: await toBlob(c, q), w: c.width, h: c.height };
 }
 export function openVideo(blob) {
   return new Promise((ok, no) => {

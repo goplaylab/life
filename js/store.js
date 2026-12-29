@@ -1,5 +1,6 @@
 // Where data lives. Three layers with one interface:
 //   shared  - the artifact's own database and uploads: real accounts, live between everyone invited
+//   shared too - Firebase, for the version everybody can open with a link (fire.js)
 //   local   - this browser only (IndexedDB), used when there is no shared database, e.g. on GitHub Pages
 //   samples - the made-up friends. Always local, never written to the shared database
 // Screens read D (plain maps) and write with put / patch / del. Nothing else touches storage.
@@ -23,6 +24,7 @@ const COLS = [
   'reports',
   'games',
   'spots',
+  'places',
 ];
 const ALL = [...COLS, 'me'];
 export const D = Object.fromEntries(ALL.map((c) => [c, new Map()]));
@@ -39,6 +41,9 @@ export const info = {
   save: null,
   legacy: null,
   own: null, // our own server, when there is one
+  fire: null, // or Firebase
+  net: null, // whichever of the two
+  map: false, // is the friends map open?
   gate: null, // waiting for the invite code
   down: false,
   link: '',
@@ -47,7 +52,7 @@ const R = Object.fromEntries(ALL.map((c) => [c, {}])),
   S = Object.fromEntries(ALL.map((c) => [c, {}]));
 const isSample = (id) => id.includes('demo.');
 
-export const samplesOn = () => R.me.prefs?.samples !== false;
+export const samplesOn = () => R.me.prefs?.samples ?? !info.fire;
 const rebuild = (c) => {
   D[c] = new Map([...(samplesOn() ? Object.entries(S[c]) : []), ...Object.entries(R[c])]);
 };
@@ -174,6 +179,7 @@ async function pump(p, q) {
   pump(p, q);
 }
 const WHY = {
+  day_full: "Life's free space for today is used up. It works again tomorrow morning.",
   quota_exceeded: 'Life is full. Delete old moments in Settings to make room.',
   resource_exhausted: 'Too fast for me. Try that again in a second.',
   invalid_argument: "That couldn't be saved. You may only have viewing access.",
@@ -314,8 +320,9 @@ function scope() {
       ...B.map((x) => ['b' + x, col('moments').where('by', 'in', x)]),
       ...G.map((x) => ['g' + x, col('moments').where('g', 'in', x)]),
     ]),
-    // hide and seek with GPS, only on our own server
-    ...(info.own
+    ...(info.fire ? [follow('places', info.map ? [['m', col('places')]] : [])] : []),
+    // hide and seek with GPS
+    ...(info.net
       ? [
           follow('games', [['m', col('games').where('m', 'array-contains', u)]]),
           follow(
@@ -335,6 +342,12 @@ function scope() {
     ),
   ]);
 }
+// the friends map only listens while somebody looks at it
+export const watchMap = (on) => {
+  if (info.map === on || !info.fire) return;
+  info.map = on;
+  scope();
+};
 async function connect(claude) {
   const [db, user, assets] = await Promise.all(['db', 'user', 'assets'].map((n) => claude.use(n).catch(() => null)));
   if (!db) return false;
@@ -411,6 +424,25 @@ export async function boot() {
   } catch {}
   let c = window.claude?.use ? window.claude : null;
   if (!c && location.protocol.startsWith('http')) {
+    const m = await import('./fire.js').catch(() => null);
+    if (m?.onFire()) {
+      c =
+        info.fire =
+        info.net =
+          await m.fireStore((x) => {
+            info.down = x;
+            bump();
+          });
+      info.down = false;
+      info.link = c.link;
+      c.onLine = (ok) => {
+        if (info.slow === !ok) return;
+        info.slow = !ok;
+        bump();
+      };
+    }
+  }
+  if (!c && location.protocol.startsWith('http')) {
     // the GitHub version can run with its own little server
     c = await import('./server.js')
       .then((m) =>
@@ -422,7 +454,7 @@ export async function boot() {
       .catch(() => null);
     info.down = false;
     if (c) {
-      info.own = c;
+      info.own = info.net = c;
       c.onLine = (ok) => {
         info.slow = !ok;
         bump();
@@ -563,7 +595,12 @@ export async function ask(id, l) {
         x = s.exists ? s.data() : null,
         both = !!x?.by && x.by !== info.uid,
         all = [...new Set([...(x?.s || []), ...l.s])];
-      await (both ? d.update({ ok: true, okAt: Date.now(), s: all }) : x?.by ? d.update({ s: all }) : d.set(l));
+      try {
+        await (both ? d.update({ ok: true, okAt: Date.now(), s: all }) : x?.by ? d.update({ s: all }) : d.set(l));
+      } catch (e) {
+        if (info.fire && e?.code === 'invalid_argument' && i < 2) continue; // the other one was a moment faster
+        throw e;
+      }
       return both;
     }
   } catch (e) {
@@ -604,7 +641,7 @@ export async function claimName(u) {
     await d.set({ u: info.uid, at: Date.now() });
     return 'ok';
   } catch (e) {
-    return e?.code === 'invalid_argument' && !info.sure ? 'readonly' : 'error';
+    return e?.code === 'invalid_argument' ? (info.sure ? 'taken' : 'readonly') : 'error';
   }
 }
 export const freeName = (u) => {
@@ -646,6 +683,10 @@ export async function upload(blob, here) {
   if (info.mode === 'shared' && !here) {
     if (!files) throw { code: 'not_granted', message: 'Only people invited as Editor can add photos.' };
     const r = await files.upload(blob);
+    if (info.fire) {
+      urls.set(r.id, URL.createObjectURL(blob)); // I have it already
+      blob.arrayBuffer().then((b) => run('blobs', 'readwrite', (s) => s.put({ t: blob.type, b }, r.id)));
+    }
     return 'a:' + r.id;
   }
   if (info.mode === 'local') navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clean up our photos
@@ -663,14 +704,32 @@ async function getBlob(ref) {
   const x = mem.blobs.get(id) || (await run('blobs', 'readonly', (s) => s.get(id)));
   return x?.b ? new Blob([x.b], { type: x.t }) : x || null;
 }
+// a photo from Firebase is fetched once and then stays on this phone. The oldest ones go after a while
+async function fromAfar(id) {
+  const x = await getBlob('a:' + id);
+  if (x) return x;
+  for (let i = 0; i < 4; i++) {
+    const b = await info.fire.media(id).catch(() => undefined);
+    if (b === null) return null; // deleted
+    if (b) {
+      const l = [...(mem.docs.get('X/far') || []).filter((y) => y !== id), id];
+      b.arrayBuffer().then((y) => run('blobs', 'readwrite', (s) => s.put({ t: b.type, b: y }, id)));
+      for (const old of l.splice(0, l.length - 400)) run('blobs', 'readwrite', (s) => s.delete(old));
+      save('X/far', l);
+      return b;
+    }
+    await wait(1500 * (i + 1)); // it may still be on its way
+  }
+  return null;
+}
 export function mediaSrc(ref) {
   if (typeof ref !== 'string' || broken.has(ref)) return null;
-  if (ref.startsWith('a:')) return /^a:[\w-]{6,80}$/.test(ref) ? '/_blob/' + ref.slice(2) : null;
-  if (!ref.startsWith('l:')) return null;
+  if (ref.startsWith('a:') && !info.fire) return /^a:[\w-]{6,80}$/.test(ref) ? '/_blob/' + ref.slice(2) : null;
+  if (!/^[al]:[\w-]{6,80}$/.test(ref)) return null;
   const id = ref.slice(2);
   if (!urls.has(id)) {
     urls.set(id, null);
-    getBlob(ref).then((b) => {
+    (ref[0] === 'a' ? fromAfar(id) : getBlob(ref)).then((b) => {
       if (b) {
         urls.set(id, URL.createObjectURL(b));
         bump();
@@ -681,7 +740,10 @@ export function mediaSrc(ref) {
 }
 export async function dropMedia(ref) {
   if (!ref) return;
-  if (ref.startsWith('a:')) return files?.delete(ref.slice(2)).catch(() => {});
+  if (ref.startsWith('a:')) {
+    if (info.fire) run('blobs', 'readwrite', (s) => s.delete(ref.slice(2)));
+    return files?.delete(ref.slice(2)).catch(() => {});
+  }
   const id = ref.slice(2);
   if (urls.get(id)) URL.revokeObjectURL(urls.get(id));
   urls.delete(id);
@@ -694,6 +756,7 @@ export async function dropMedia(ref) {
 export async function usage() {
   if (info.mode === 'shared' && files) {
     const { usage: u } = await files.list();
+    if (!u) return null;
     return { used: u.bytes, max: u.maxBytes, n: u.files };
   }
   // only our own photos: other pages at the same address keep their things in this browser too
@@ -771,8 +834,11 @@ async function wipeMine() {
   if (p?.u) freeName(p.u);
 }
 export async function wipe() {
+  const key = R.me.invite?.k;
+  info.fire?.leaving();
   if (info.own) await info.own.remove(info.uid);
   else await wipeMine();
+  await info.fire?.remove(key);
   for (const k of [...mem.docs.keys()]) if (k !== 'X/uid') drop(k);
   // and every photo on this device, also the ones sent to sample friends
   urls.forEach((u) => u && URL.revokeObjectURL(u));
@@ -782,5 +848,6 @@ export async function wipe() {
   try {
     localStorage.setItem('life-web-moved', '1');
   } catch {}
+  if (info.fire) return location.reload(); // and start again as somebody new
   loadSamples();
 }

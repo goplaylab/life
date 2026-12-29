@@ -11,6 +11,7 @@ import {
   requestsIn,
   meetContacts,
   waitingHere,
+  contacts,
   withKey,
   accept,
   askFriend,
@@ -26,9 +27,10 @@ import { Moments, Viewer, Add } from './moments.js';
 import { Friends } from './friends.js';
 import { Play, playTitle } from './play.js';
 import { running, engine, callFor } from './seek.js';
+import { sharing, beacon, hide, leftOn } from './map.js';
 import { Me, Activity, Pause, tooLong } from './settings.js';
 
-const SUB = { meet: 'Meet people', free: 'Free now', web: 'My web', boxes: 'Small world', settings: 'Settings' };
+const SUB = { map: 'Friends map', meet: 'Meet people', free: 'Free now', web: 'My web', boxes: 'Small world', settings: 'Settings' };
 const TABS = [
   ['chat', 'Chat', 'chat', Chat],
   ['plan', 'Plan', 'plan', Plan],
@@ -69,23 +71,32 @@ function App() {
   useEffect(() => {
     if (came) meetContacts();
   }, [came]); // somebody I invited has joined
-  const keyed = my()?.u && info.own ? withKey() : '';
+  const keyed = my()?.u && info.net ? withKey() : '';
   useEffect(() => {
     if (keyed) keyed.split(',').forEach((id) => accept(id));
   }, [keyed]); // with the link from my own phone
-  const hunt = my()?.u && !ui.booting && info.own ? running() : '';
+  const hunt = my()?.u && !ui.booting && info.net ? running() : '';
   useEffect(() => {
     if (!hunt) return;
     if (ui.tab !== 'play') go('play', 'hs'); // the page was reloaded in the middle of a game
     return engine(hunt); // hide and seek goes on whatever screen is open
   }, [hunt]);
   useAwake(!!hunt);
-  const by = my()?.u && !ui.booting && info.known ? info.own?.by() : null,
-    host = by && byName(by.u);
+  const shown = my()?.u && !ui.booting && info.fire ? sharing() : 0;
+  useEffect(() => {
+    if (shown) return beacon(); // the friends map: my place, until the time I set
+    if (leftOn()) hide();
+  }, [shown, info.fire && leftOn()]);
+  const by = my()?.u && !ui.booting && info.known ? info.net?.by() : null,
+    host = by && byName(by.u),
+    look = by && !host && info.fire ? by.u : '';
+  useEffect(() => {
+    if (look) info.fire.find([look]);
+  }, [look]); // whose link was it?
   useEffect(() => {
     if (!host) return;
     if (host !== info.uid && !isFriend(host)) askFriend(host, [], by.k);
-    info.own.met();
+    info.net.met();
   }, [host]); // I scanned a friend's code
   if (info.gate || (ui.back && !my()?.u)) return html`<${Gate} /><${Toasts} />`;
   if (ui.booting && !info.down) return html`<div class="splash"><${Logo} size=${84} /></div>`;
@@ -105,7 +116,7 @@ function App() {
       chat: chats,
       friends: requestsIn().length,
       moments: storyRings().rest.filter((r) => r.fresh).length ? '•' : 0,
-      play: info.own && callFor() ? 1 : hunt ? '•' : 0,
+      play: info.net && callFor() ? 1 : hunt ? '•' : 0,
     };
   const title = t === 'me' ? (sub ? SUB[sub] : 'Me') : t === 'play' ? playTitle() : (deep && SUB[sub]) || TABS.find((x) => x[0] === t)[1];
   return html`<div class="app">
@@ -133,8 +144,11 @@ async function start(kept) {
     if (my()?.u) {
       openGroups();
       meetContacts();
+      const l = contacts().map((c) => c.u);
+      if (info.fire && l.length) info.fire.find(l.slice(-10)); // did somebody I invited join?
     }
   };
+  if (info.fire) daily();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       daily();

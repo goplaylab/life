@@ -1,0 +1,184 @@
+rules_version = '2';
+// Who may see and change what in Life. Google's servers check this for every request, whatever an app or a script asks for.
+// "aud" is the list of people who may read a document. Only its author can write it.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth.uid; }
+    function old() { return resource.data; }
+    function neu() { return request.resource.data; }
+    function data(c, id) { return get(/databases/$(db)/documents/$(c)/$(id)).data; }
+    function has(c, id) { return exists(/databases/$(db)/documents/$(c)/$(id)); }
+    function forMe() { return me() in old().aud; }
+    function changed() { return neu().diff(old()).affectedKeys(); }
+    // I'm on my own list, and it isn't endless
+    function fair() { return neu().aud is list && neu().aud.size() <= 200 && me() in neu().aud; }
+    // something for a group: I'm in it, and it goes to exactly the people in it
+    function toGroup(g) { return me() in data('groups', g).m && neu().aud == data('groups', g).m; }
+    // a private chat ends with the friendship
+    function talking(g) { return !g.matches('dm~.*') || data('links', g[3:]).ok == true; }
+
+    match /data/users/{uid}/{id} {
+      allow read, write: if me() == uid;
+    }
+
+    match /names/{u} {
+      allow get: if me() != null;
+      allow create: if u.matches('[a-z][a-z0-9_.]{2,15}') && neu().keys().hasOnly(['u', 'at']) && neu().u == me()
+        && (!has('profiles', me()) || data('profiles', me()).u == u);
+      allow delete: if old().u == me();
+    }
+    // what everybody may know: never the name, the photo or the line about yourself
+    match /profiles/{uid} {
+      allow get: if me() != null;
+      allow create: if uid == me() && open();
+      allow update: if uid == me() && open() && neu().u == old().u && (neu().adult == old().adult || neu().adult == true);
+      allow delete: if uid == me();
+      function open() {
+        return neu().keys().hasOnly(['u', 'av', 'a', 'ty', 'adult', 'meet', 'box', 'req', 'at'])
+          && data('names', neu().u).u == me();
+      }
+    }
+    match /cards/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair();
+      allow delete: if uid == me();
+    }
+    match /frees/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair();
+      allow delete: if uid == me();
+    }
+    match /circles/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair() && neu().f is list && neu().f.size() <= 200;
+      allow delete: if uid == me();
+    }
+    match /status/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair() && !neu().keys().hasAny(['p', 'free', 'area']);
+      allow delete: if uid == me();
+    }
+    match /hearts/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair();
+      allow delete: if uid == me();
+    }
+    match /notes/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair();
+      allow delete: if uid == me();
+    }
+    match /rsvps/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair();
+      allow delete: if uid == me();
+    }
+    match /wishes/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair();
+      allow delete: if uid == me();
+    }
+
+    // friendships. One asks, only the other one can say yes. Or I come with the key from their invite link
+    match /links/{id} {
+      allow get: if me() != null && (resource == null ? me() in id.split('~') : me() in [old().a, old().b]);
+      allow list: if old().a == me() || old().b == me();
+      allow create: if me() in [neu().a, neu().b] && neu().a < neu().b && id == neu().a + '~' + neu().b && neu().by == me()
+        && neu().s is list && neu().s.size() <= 40 && has('profiles', other())
+        && (neu().ok == false || invited());
+      allow update: if me() in [old().a, old().b] && changed().hasOnly(['ok', 'okAt', 's', 'k'])
+        && neu().s is list && neu().s.size() <= 40
+        && (neu().ok == old().ok || (neu().ok == true && (old().by != me() || invited())));
+      allow delete: if me() in [old().a, old().b];
+      function other() { return neu().a == me() ? neu().b : neu().a; }
+      function invited() {
+        return neu().k is string && has('keys', neu().k) && data('keys', neu().k).u == other()
+          && request.time < data('keys', neu().k).at + duration.value(7, 'd');
+      }
+    }
+    // nobody can look at the keys. Only the rule above does
+    match /keys/{k} {
+      allow create: if k.matches('[a-z0-9]{16,24}') && neu().keys().hasOnly(['u', 'at']) && neu().u == me() && neu().at == request.time;
+      allow delete: if old().u == me();
+    }
+
+    match /groups/{id} {
+      allow get: if me() != null && (resource == null || me() in old().m);
+      allow list: if me() in old().m;
+      allow create: if neu().by == me() && me() in neu().m && neu().m.size() <= 100
+        && (id.matches('dm~.*') ? neu().dm == true && neu().m.size() == 2 && neu().m.toSet() == id[3:].split('~').toSet() && data('links', id[3:]).ok == true : !('dm' in neu()));
+      allow update: if me() in old().m && neu().by == old().by && neu().m is list && neu().m.size() <= 100
+        && neu().get('dm', false) == old().get('dm', false) && (!('dm' in old()) || neu().m == old().m);
+      allow delete: if me() in old().m && (old().get('dm', false) == true || old().m.size() < 2 || old().by == me());
+    }
+    match /msgs/{id} {
+      allow read: if forMe() || old().u == me();
+      allow create, update: if (resource == null || old().u == me()) && neu().u == me() && id.matches(neu().g + '~' + me() + '~.*')
+        && toGroup(neu().g) && talking(neu().g);
+      allow delete: if old().u == me();
+    }
+    // the group's day: the first one up keeps the crown
+    match /days/{id} {
+      allow get: if me() != null && (resource == null || forMe());
+      allow list: if forMe() || old().cap == me();
+      allow create: if today() && neu().get('cap', null) in [null, me()];
+      allow update: if today() && neu().g == old().g && crown(old().get('cap', null), neu().get('cap', null));
+      function today() { return id == neu().g + '~' + neu().d && toGroup(neu().g); }
+      function crown(a, b) { return a == b || (a == null && b == me()) || (a == me() && b == null); }
+    }
+    match /plans/{id} {
+      allow read: if forMe() || old().by == me();
+      allow create, update: if (resource == null || old().by == me()) && neu().by == me() && fair()
+        && (neu().get('g', null) == null || toGroup(neu().g));
+      allow delete: if old().by == me();
+    }
+    match /moments/{id} {
+      allow read: if forMe() || old().by == me();
+      allow create: if mine();
+      allow update: if (old().by == me() && mine())
+        || (forMe() && changed().hasOnly(['who']) && old().who.removeAll([me()]) == neu().who); // take my tag out
+      allow delete: if old().by == me();
+      function mine() { return neu().by == me() && fair() && (neu().get('g', null) == null || toGroup(neu().g)); }
+    }
+    // photos. The long random id is the key: only those who can see the moment, the chat or the profile know it
+    match /media/{id} {
+      allow get: if me() != null;
+      allow create: if id.matches('[a-z0-9]{24}') && neu().keys().hasOnly(['by', 'at', 't', 'b']) && neu().by == me()
+        && neu().t in ['image/jpeg', 'image/png', 'image/webp'] && neu().b is bytes && neu().b.size() <= 750000;
+      allow delete: if old().by == me();
+    }
+
+    // hide and seek
+    match /games/{id} {
+      allow get: if me() != null && (resource == null || me() in old().m);
+      allow list: if me() in old().m;
+      allow create: if neu().by == me() && me() in neu().m && neu().m.size() <= 100 && neu().end == 0;
+      allow update: if me() in old().m && neu().by == old().by && neu().m == old().m && (old().by == me() || player());
+      allow delete: if old().by == me() || (me() in old().m && old().at < request.time.toMillis() - 86400000);
+      // the others: join, leave, "I've been found", and the end
+      function player() {
+        return changed().hasOnly(['in', 'got', 'end', 'why', 'c'])
+          && neu()['in'].diff(old()['in']).affectedKeys().hasOnly([me()])
+          && neu().got.diff(old().got).affectedKeys().hasOnly([me()])
+          && (neu().c == old().c || neu().end > 0);
+      }
+    }
+    // where a phone was at the last ping, and only while the game runs
+    match /spots/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair() && data('games', neu().game)['in'][me()] > 0 && data('games', neu().game).end == 0;
+      allow delete: if uid == me() || (forMe() && data('games', old().game).end > 0);
+    }
+    // the friends map: I share my place myself, for a day at most. When the time is up, any friend's phone may throw it away
+    match /places/{uid} {
+      allow read: if forMe();
+      allow create, update: if uid == me() && fair() && neu().keys().hasOnly(['p', 'acc', 'at', 'until', 'rough', 'aud'])
+        && neu().until is number && neu().until < request.time.toMillis() + 90000000;
+      allow delete: if uid == me() || (forMe() && old().until < request.time.toMillis());
+    }
+
+    match /reports/{uid} {
+      allow read, write: if uid == me();
+    }
+  }
+}

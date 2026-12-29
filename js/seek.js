@@ -1,6 +1,6 @@
 // Hide and seek for real. The border is a circle around the spot where you start, and every few minutes the phones share where they are.
-// A browser only tells a page its position over https, so this needs our own server (server.mjs) behind a tunnel or on a host.
-// Positions go to the players only, one at each ping, and the server forgets them when the game ends.
+// A browser only tells a page its position over https, so this needs Firebase (fire.js), or our own server (server.mjs) behind a tunnel or on a host.
+// Positions go to the players only, one at each ping, and they are deleted when the game ends.
 import {
   html,
   useState,
@@ -29,8 +29,8 @@ import { D, info, put, patch, del } from './store.js';
 import { me, my, P, V, nameOf, knows, myGroups, groupName, friendsOf, isDemo, say, seen, markSeen } from './model.js';
 
 const MIN = 6e4;
-export const now = () => Date.now() + (info.own?.skew || 0); // the server's clock, so all phones count alike
-export const canSeek = () => !!info.own && window.isSecureContext && 'geolocation' in navigator;
+export const now = () => Date.now() + (info.net?.skew || 0); // the server's clock, so all phones count alike
+export const canSeek = () => !!info.net && window.isSecureContext && 'geolocation' in navigator;
 
 // ---------- the real streets under a game, from OpenStreetMap. c is the middle of the picture, k how many of its 100 units one metre is
 const TILES = 'https://tile.openstreetmap.org';
@@ -72,11 +72,11 @@ export const flat = (c, p) => ({ x: (p[1] - c[1]) * 111320 * Math.cos((c[0] * Ma
     return Math.hypot(f.x, f.y);
   };
 const WIND = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-const way = (a, b) => {
+export const way = (a, b) => {
   const f = flat(a, b);
   return WIND[(Math.round(Math.atan2(f.x, -f.y) / (Math.PI / 4)) + 8) % 8];
 };
-const metres = (d) => (d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1)} km`);
+export const metres = (d) => (d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1)} km`);
 const mm = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -86,7 +86,7 @@ const N = (u) => (u === me() ? 'You' : knows(u) ? P(u).n : nameOf(u));
 // ---------- which game am I looking at
 const games = () =>
   [...D.games]
-    .filter(([, g]) => g.m.includes(me()) && now() - g.at < 6 * 60 * MIN)
+    .filter(([, g]) => g.m.includes(me()) && now() - g.at < 6 * 60 * MIN && (g.by === me() || knows(g.by)))
     .map(([id, g]) => ({ ...g, id }))
     .sort((a, b) => b.at - a.at);
 export const callFor = () => (canSeek() ? games().find((g) => !g.end && g.in[me()] === undefined && (!g.go || now() < from(g))) : null);
@@ -181,6 +181,8 @@ export function engine(id) {
     navigator.geolocation.clearWatch(watch);
     const g = D.games.get(id);
     if (D.spots.has(me())) del('spots', me()).catch(() => {});
+    // and the last place of somebody whose phone is asleep already
+    if (info.fire && g?.end) for (const [u, s] of D.spots) if (u !== me() && s.game === id) del('spots', u).catch(() => {});
     if (g?.end && g.by === me() && g.g) say(g.g, result(g), { quiet: 1 });
   };
 }
@@ -195,7 +197,7 @@ const result = (g) => {
 };
 
 // ---------- friends who are free, around me. They share their place rounded to half a kilometre
-const rough = (p) => {
+export const rough = (p) => {
   const a = 500 / 110574,
     b = 500 / (111320 * Math.cos((p[0] * Math.PI) / 180));
   return [+(Math.round(p[0] / a) * a).toFixed(4), +(Math.round(p[1] / b) * b).toFixed(4)];

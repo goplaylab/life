@@ -243,6 +243,13 @@ const SHAPE = {
       game = id(v.game);
     return p && game ? { game, p, acc: int(v.acc, 0, 5000, 50), at: time(v.at), ...(v.out === true && { out: true }) } : null;
   },
+  // the friends map
+  places(v) {
+    const p = place(v.p);
+    return p
+      ? { p, acc: int(v.acc, 0, 20000, 50), at: time(v.at), until: num(v.until, 0, Date.now() + 2 * 864e5), ...(v.rough === true && { rough: true }) }
+      : null;
+  },
   wishes: (v) => ({
     l: arr(v.l, 100, (x) => {
       const o = obj(x),

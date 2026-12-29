@@ -24,6 +24,7 @@ import {
 import { Icon, Avatar, INTRO, Logo, Img } from './art.js';
 import { D, info, patch, upload, dropMedia, usage, myData, wipe } from './store.js';
 import { obstacle, isOn, turnOn, turnOff } from './notify.js';
+import { Password } from './login.js';
 import {
   me,
   my,
@@ -62,6 +63,7 @@ export function Me() {
     pics = memories().filter((m) => m.by === me()),
     n = friendsOf().length;
   return html`<div class="stack"><div class="stack center tight"><button style="background:none;padding:0;border-radius:50%;min-height:0" aria-label="Edit my picture" onClick=${() => openSheet(EditMe)}><${Avatar} p=${p} size=${132} /></button><h1>${p.n}</h1><button class="chip" onClick=${() => copyText('@' + p.u, 'Username copied')} aria-label=${`Copy username ${p.u}`}><${Icon} n="lock" size=${18} />@${p.u}</button><${TypeBadge} ty=${p.ty} />${p.bio && html`<p>${p.bio}</p>`}</div>
+    ${info.fire && html`<${Password} short />`}
     <div class="row"><button class="go withicon" onClick=${() => openSheet(EditMe)}><${Icon} n="edit" size=${22} /> Edit profile</button><button class="soft withicon" onClick=${() => go('me', 'settings')}><${Icon} n="gear" size=${22} /> Settings</button></div>
     <div class="card stats"><div><b>${n}</b><small>${n === 1 ? 'friend' : 'friends'}</small></div><div><b>${hoursTogether()}</b><small>hours together this month</small></div><div><b>${pics.length}</b><small>${pics.length === 1 ? 'moment' : 'moments'} shared</small></div></div>
     <div class="card stack tight"><div class="between"><h2>What I'm into</h2><button class="soft mini" onClick=${() => {
@@ -156,6 +158,7 @@ function Settings() {
       ]} />
       <${Toggle} on=${pref('big')} onChange=${(v) => setPref('big', v)} title="Bigger text" /><${Toggle} on=${pref('motion')} onChange=${(v) => setPref('motion', v)} title="Animations" sub="Confetti, bouncing friends, sliding cards" /></div>
     ${info.own && html`<${Notify} />`}
+    ${info.fire && html`<${Password} />`}
     <div class="card"><h2>Sound and touch</h2><${Toggle} on=${pref('sound')} onChange=${(v) => {
       setPref('sound', v);
       if (v) setTimeout(() => blip('win'), 50);
@@ -166,7 +169,7 @@ function Settings() {
       [20, '20 min'],
       [30, '30 min'],
     ]} /></div>
-    <div class="card stack tight"><h2>Who can find me</h2><b>Friend requests from</b><${Seg} label="Friend requests" value=${p.req} onChange=${(v) => saveMe({ req: v })} options=${[...(p.adult ? [['all', 'Everyone']] : []), ['fof', 'Friends of friends'], ['none', 'Nobody']]} /><div><${Toggle} on=${p.meet !== false} onChange=${(v) => saveMe({ meet: v })} title="Suggest me in Meet people" sub=${p.adult ? 'Strangers see your username, drawn face and interests' : 'Only to under 18s who share a friend with you'} /><${Toggle} on=${p.box !== false} onChange=${(v) => saveMe({ box: v })} title='Be guessable in small world' sub='Off means you stay a "?" and give no clues' /></div>
+    <div class="card stack tight"><h2>Who can find me</h2><b>Friend requests from</b><${Seg} label="Friend requests" value=${p.req} onChange=${(v) => saveMe({ req: v })} options=${[...(p.adult ? [['all', 'Everyone']] : []), ['fof', 'Friends of friends'], ['none', 'Nobody']]} /><div><${Toggle} on=${p.meet !== false} onChange=${(v) => saveMe({ meet: v })} title="Suggest me in Meet people" sub=${p.adult ? (info.fire ? 'Only to friends of your friends' : 'Strangers see your username, drawn face and interests') : 'Only to under 18s who share a friend with you'} /><${Toggle} on=${p.box !== false} onChange=${(v) => saveMe({ box: v })} title='Be guessable in small world' sub='Off means you stay a "?" and give no clues' /></div>
       <button class="soft withicon" onClick=${() => openSheet(WhoSees)}><${Icon} n="eye" size=${22} /> Who can see what?</button></div>
     <div class="card"><h2>Sample friends</h2><${Toggle} on=${pref('samples')} onChange=${(v) => {
       setPref('samples', v);
@@ -300,7 +303,7 @@ function MyData() {
         await copyText(data, 'Copied your data instead');
       }
     };
-  return html`<div class="card stack tight"><h2>My data</h2><p>${info.mode === 'shared' ? 'Saved in the app, so you see the same Life on every device you sign in on.' : info.saves ? 'Saved on this device only.' : "This browser doesn't let Life save, so everything is gone when you close it."}</p>${u && html`<div><div class="meter" role="img" aria-label=${`${size(u.used)} of ${size(u.max)} used`}><i style=${`width:${Math.max(1.5, Math.min(100, (u.used / u.max) * 100))}%`}></i></div><small>${size(u.used)} of ${size(u.max)} used${info.mode === 'shared' ? ' by everyone together' : ''}</small></div>`}
+  return html`<div class="card stack tight"><h2>My data</h2><p>${info.mode === 'shared' ? (info.fire ? 'Saved online, so your friends get it. Photos you have seen stay on this phone too.' : 'Saved in the app, so you see the same Life on every device you sign in on.') : info.saves ? 'Saved on this device only.' : "This browser doesn't let Life save, so everything is gone when you close it."}</p>${u && html`<div><div class="meter" role="img" aria-label=${`${size(u.used)} of ${size(u.max)} used`}><i style=${`width:${Math.max(1.5, Math.min(100, (u.used / u.max) * 100))}%`}></i></div><small>${size(u.used)} of ${size(u.max)} used${info.mode === 'shared' ? ' by everyone together' : ''}</small></div>`}
     ${info.own && (pair ? html`<div class="card soft stack tight"><p>Scan this with the other phone. Or open <b>${home().replace(/^https?:\/\//, '')}</b> there and type the code. It works for ten minutes.</p><${Pair} code=${pair} /></div>` : html`<button class="soft" onClick=${() => info.own.pair().then(setPair, (e) => toast(e.message))}>Use Life on another phone</button>`)}
     <div class="row"><button class="soft withicon" onClick=${save}><${Icon} n="down" size=${22} /> Download</button><button class="soft" disabled=${busy} onClick=${() =>
       confirmSheet({
@@ -327,10 +330,13 @@ function WhoSees() {
     ['Friends of friends', 'The same, plus that you share a friend. In small world they can guess who you are, if you allow it.'],
     ['Friends', 'Your name, photo, stories, moments, and the area you type when you tap "I\'m free".'],
     ['Your group', 'When you are busy and how much energy you have. Buddy never tells them how you feel or what you can spend.'],
+    ...(info.fire
+      ? [['Friends map', 'Your place, only the friends you pick, and only until the time you set. Hide yourself any time with one tap.']]
+      : []),
     ['Only you', 'Your mood, your fun ratings, moments you keep for yourself, your blocked list.'],
-    ...(info.own ? [['Players in hide and seek', 'Where you are at each ping, only while the game runs. Then it is forgotten.']] : []),
+    ...(info.net ? [['Players in hide and seek', 'Where you are at each ping, only while the game runs. Then it is forgotten.']] : []),
   ];
-  return html`<${Sheet} title="Who can see what?">${R.map(([t, d]) => html`<div key=${t}><h3>${t}</h3><p>${d}</p></div>`)}<div class="card soft"><p>${info.own ? 'Everything is kept on the computer that runs this Life. Whoever owns it could open its files. Everyone else only gets what is meant for them.' : info.mode === 'shared' ? 'Only you can change your profile, check-in, comments and answers. Still, this is an early version: everyone invited as Editor could technically dig up shared chats, budgets and uploads behind the scenes. Invite people you trust, and keep secrets out of it.' : 'Right now everything stays in this browser.'}</p></div><//>`;
+  return html`<${Sheet} title="Who can see what?">${R.map(([t, d]) => html`<div key=${t}><h3>${t}</h3><p>${d}</p></div>`)}<div class="card soft"><p>${info.fire ? 'Everything is kept on Firebase, a service by Google, in the EU. Its rules only hand out what is meant for you. Whoever runs this Life could open the database, so keep real secrets out of it.' : info.own ? 'Everything is kept on the computer that runs this Life. Whoever owns it could open its files. Everyone else only gets what is meant for them.' : info.mode === 'shared' ? 'Only you can change your profile, check-in, comments and answers. Still, this is an early version: everyone invited as Editor could technically dig up shared chats, budgets and uploads behind the scenes. Invite people you trust, and keep secrets out of it.' : 'Right now everything stays in this browser.'}</p></div><//>`;
 }
 // a code to scan is quicker than an address to type
 function Qr({ text }) {
@@ -353,7 +359,7 @@ function Qr({ text }) {
 export function Invite() {
   const p = my(),
     text = `Join me on Life, the app that wants you to close it. My username is @${p.u}.`,
-    [mine, set] = useState(() => info.own && inviteLink()),
+    [mine, set] = useState(() => info.net && inviteLink()),
     link = mine || (info.mode === 'shared' ? '' : location.href.split('#')[0]);
   useEffect(() => {
     // the owner may have changed the code since I opened the app
@@ -366,22 +372,24 @@ export function Invite() {
     );
   }, []);
   return html`<${Sheet} title="Invite friends">${
-    info.own
-      ? html`<p>Sitting next to each other? They scan this. If your Life runs at home without a tunnel, they need to be on your Wi-Fi.</p><${Qr} text=${link} />`
-      : info.mode === 'shared'
-        ? html`<ul class="why">${[
-            [
-              'share',
-              "Open Life in a browser, tap Share, and invite your friend's email as Editor. The Claude phone app can't share yet, and only Editors can chat and add photos.",
-            ],
-            ['smile', 'They open the invite with a free Claude account, 18 or older, and make their own profile.'],
-            ['add', 'You add each other by username, with the story of how you met.'],
-          ].map(
-            ([i, t], k) => html`<li key=${k} style="padding:.3rem 0"><${Icon} n=${i} /><span>${t}</span></li>`,
-          )}</ul><claude-share hidden><button class="go wide">Open sharing</button></claude-share><p><small>Up to 50 people. Editors could also change the app itself, so invite people you trust.</small></p>`
-        : html`<p>Send them the link. They make their own profile on their phone. Chat and photos between phones need the shared version of the app.</p>`
+    info.fire
+      ? html`<p>Sitting next to each other? They scan this with their camera and you're friends right away. Or send them the link.</p><${Qr} text=${link} />`
+      : info.own
+        ? html`<p>Sitting next to each other? They scan this. If your Life runs at home without a tunnel, they need to be on your Wi-Fi.</p><${Qr} text=${link} />`
+        : info.mode === 'shared'
+          ? html`<ul class="why">${[
+              [
+                'share',
+                "Open Life in a browser, tap Share, and invite your friend's email as Editor. The Claude phone app can't share yet, and only Editors can chat and add photos.",
+              ],
+              ['smile', 'They open the invite with a free Claude account, 18 or older, and make their own profile.'],
+              ['add', 'You add each other by username, with the story of how you met.'],
+            ].map(
+              ([i, t], k) => html`<li key=${k} style="padding:.3rem 0"><${Icon} n=${i} /><span>${t}</span></li>`,
+            )}</ul><claude-share hidden><button class="go wide">Open sharing</button></claude-share><p><small>Up to 50 people. Editors could also change the app itself, so invite people you trust.</small></p>`
+          : html`<p>Send them the link. They make their own profile on their phone. Chat and photos between phones need the shared version of the app.</p>`
   }
-    <div class="card soft stack tight"><p style="overflow-wrap:anywhere">${text}${info.own ? ' ' + link : ''}</p><button class="go" onClick=${() => copyText(`${text} ${link}`.trim(), 'Invite copied')}>Copy the ${info.own ? 'invite' : 'text'}</button>${info.own && html`<small>The code in the link opens the door, so only give it to friends.</small>`}</div><button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" size=${22} /> Add someone by username</button><//>`;
+    <div class="card soft stack tight"><p style="overflow-wrap:anywhere">${text}${info.net ? ' ' + link : ''}</p><button class="go" onClick=${() => copyText(`${text} ${link}`.trim(), 'Invite copied')}>Copy the ${info.net ? 'invite' : 'text'}</button>${info.fire && html`<small>Whoever opens it becomes your friend, so only give it to people you know. It works for about a week.</small>`}${info.own && html`<small>The code in the link opens the door, so only give it to friends.</small>`}</div><button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" size=${22} /> Add someone by username</button><//>`;
 }
 
 // ---------- the bell

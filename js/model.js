@@ -23,7 +23,7 @@ const DEF = {
   aud: 'friends',
   develop: false,
 };
-export const pref = (k) => D.me.get('prefs')?.[k] ?? DEF[k];
+export const pref = (k) => (k === 'samples' ? samplesOn() : (D.me.get('prefs')?.[k] ?? DEF[k]));
 export const setPref = (k, v) => {
   const w = patch('me', 'prefs', { [k]: v });
   applyPrefs();
@@ -83,7 +83,13 @@ const asked = () =>
 const lets = (id) => isDemo(id) || my()?.req === 'all' || (my()?.req === 'fof' && mutual(id).length > 0);
 export const requestsIn = () => asked().filter((l) => lets(l.from));
 export const quietIn = () => asked().filter((l) => !lets(l.from)).length;
-export const needsBack = (id) => !isDemo(id) && P(id).req !== 'all' && (P(id).req === 'none' || !mutual(id).length);
+// On Firebase everybody can type a username, so I say who asks, but only if they are in my age group. And never the story they wrote
+export const quietWho = () => (info.fire && my()?.req !== 'none' ? asked().filter((l) => !lets(l.from) && !!P(l.from).adult === !!my()?.adult) : []);
+export const needsBack = (id) =>
+  !isDemo(id) &&
+  P(id).req !== 'all' &&
+  !(info.fire && P(id).req === 'fof' && !!P(id).adult === !!my()?.adult) &&
+  (P(id).req === 'none' || !mutual(id).length);
 export const requestsOut = () =>
   [...D.links].filter(([, l]) => !l.ok && l.by === me()).map(([id, l]) => ({ ...l, id, to: l.a === me() ? l.b : l.a }));
 // Being put into a group is not a yes: somebody only counts as there once they are friends with someone in it
@@ -108,6 +114,11 @@ export async function askFriend(id, stories, key) {
   }
   if (l && l.by !== me()) {
     accept(l.id, stories);
+    return 'both';
+  }
+  // with a key from their invite link nobody has to wait for a yes
+  if (key && info.fire && (await info.fire.join(id, stories, key, l))) {
+    nowFriends(id);
     return 'both';
   }
   if (l) {
@@ -138,9 +149,17 @@ export const accept = (id, more = []) => {
   patch('links', id, { ok: true, okAt: Date.now(), s: [...new Set([...l.s, ...more])], ...(l.k && { k: null }) });
   nowFriends(l.a === me() ? l.b : l.a);
 };
-// On our own server my invite link carries a key that only I hand out. Whoever comes with it is my friend at once
+// On our own server and on Firebase my invite link carries a key that only I hand out. Whoever comes with it is my friend at once
 export const inviteLink = () => {
-  if (!D.me.get('invite')?.k) patch('me', 'invite', { k: rid(10) });
+  const old = D.me.get('invite');
+  if (info.fire) {
+    // a key works for a week, so a link that got around doesn't let people in forever
+    if (!(old?.k?.length > 15 && Date.now() - old.at < 4 * 864e5)) {
+      const k = rid(18);
+      info.fire.newKey(k).catch((e) => console.warn('Life:', e?.code));
+      patch('me', 'invite', { k, at: Date.now() });
+    }
+  } else if (!old?.k) patch('me', 'invite', { k: rid(10) });
   return `${info.link}-${my().u}-${D.me.get('invite').k}`;
 };
 export const withKey = () =>

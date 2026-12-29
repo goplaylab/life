@@ -197,8 +197,8 @@ export function Intro({ redo }) {
       req: d.req || (d.adult ? 'all' : 'fof'),
       at: Date.now(),
     };
-    const by = info.own?.by();
-    info.own?.met();
+    const by = info.net?.by();
+    info.net?.met();
     try {
       await put('profiles', me(), p);
     } catch (e) {
@@ -210,6 +210,7 @@ export function Intro({ redo }) {
     loadSamples(); // they know me now, and tomorrow the crown moves on
     moveOld();
     if (crowd && inv && inv !== d.u && !nameRule(inv)) {
+      await info.fire?.find([inv]);
       const id = byName(inv);
       id ? askFriend(id, ['Life invite'], by?.u === inv ? by.k : '') : addContact(inv, ['Life invite']);
     }
@@ -224,8 +225,13 @@ export function Intro({ redo }) {
     blip('win');
   };
   // somebody real is already here, so most likely one of them sent the invite
-  const crowd = info.mode === 'shared' && [...D.profiles.keys()].some((id) => !isDemo(id) && id !== me()),
-    inv = d.inv ?? info.own?.by()?.u ?? '';
+  const crowd = !!info.fire || (info.mode === 'shared' && [...D.profiles.keys()].some((id) => !isDemo(id) && id !== me())),
+    inv = d.inv ?? info.net?.by()?.u ?? '';
+  useEffect(() => {
+    if (s !== 'rules' || !info.fire || nameRule(inv)) return;
+    const t = setTimeout(() => info.fire.find([inv]).then(bump), 400);
+    return () => clearTimeout(t);
+  }, [inv, s]);
   const ty = typeOf(d.a),
     T = TYPES[ty],
     fits =
@@ -324,7 +330,11 @@ export function Intro({ redo }) {
         [
           'meet',
           'Suggest me to people like me',
-          d.adult ? 'They see your username and drawn face' : 'Only friends of your friends, under 18 too',
+          d.adult
+            ? info.fire
+              ? 'Friends of friends see your username and drawn face'
+              : 'They see your username and drawn face'
+            : 'Only friends of your friends, under 18 too',
           d.meet ?? !!d.adult,
         ],
         ['box', 'Be a "?" in small world', 'Friends of friends can guess who you are', d.box ?? true],
@@ -340,7 +350,7 @@ export function Intro({ redo }) {
     <div class=${cx('mid1', ['hello', 'table', 'photos'].includes(s) && 'pic', q && !q.grid && 'crewed')} ref=${box} key=${s}>${body()}</div>
     <div class="foot">${s === 'rules' || (redo && s === 'type') ? html`<button class="go" disabled=${busy} onClick=${finish}>${busy ? 'Saving…' : redo ? 'Save my answers' : "I'm in"}</button>` : s === 'user' ? html`<button class="go" disabled=${!ready || busy} onClick=${claim}>${busy ? 'Saving your spot…' : 'This is me'}</button>` : q && !q.min && !ready ? html`<p class="center"><small>${later ? 'Tap the one that fits best' : ''}</small></p>` : html`<button class="go" disabled=${!ready} onClick=${next}>${s === 'hello' ? "Let's go" : q?.min && !ready ? (q.min > 1 ? `Pick ${q.min - (d.a[q.k] || []).length} more` : 'Pick at least one') : 'Continue'}</button>`}${
       s === 'hello' &&
-      info.own &&
+      info.net &&
       html`<button class="soft" onClick=${() => {
         ui.back = true;
         bump();
@@ -350,7 +360,7 @@ export function Intro({ redo }) {
 // a private Life on somebody's own server: you need the code from the invite, or from your other phone
 export function Gate() {
   const back = !info.gate, // somebody who has a profile, on a new phone
-    link = back ? '' : info.own.code,
+    link = back ? '' : info.own?.code,
     [c, set] = useState(link),
     [busy, setBusy] = useState(false),
     [bad, setBad] = useState('');
@@ -369,6 +379,7 @@ export function Gate() {
   useEffect(() => {
     if (link) join(link);
   }, []);
+  if (info.fire) return html`<${Login} />`;
   return html`<form class="intro" onSubmit=${(e) => {
     e.preventDefault();
     if (c.trim() && !busy) join(c);
@@ -382,6 +393,32 @@ export function Gate() {
         bump();
       }}>I'm new here</button>`
     }</div></form>`;
+}
+// on Firebase: my username and the password I set on my first phone
+function Login() {
+  const [u, setU] = useState(''),
+    [pw, setPw] = useState(''),
+    [busy, setBusy] = useState(false),
+    [bad, setBad] = useState('');
+  return html`<form class="intro" onSubmit=${async (e) => {
+    e.preventDefault();
+    if (busy || !u || !pw) return;
+    setBusy(true);
+    setBad('');
+    try {
+      await info.fire.login(u, pw);
+      location.reload();
+    } catch (x) {
+      setBad(x?.message || "That didn't work. Try again.");
+      setBusy(false);
+    }
+  }}><div class="bar1"></div><div class="mid1 pic gate">${INTRO.hill()}<h1>Welcome back</h1>
+    <div style="width:100%;text-align:left"><label for="lu" class="lead">Username</label><input id="lu" class="fld" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16" value=${u} onInput=${(e) => setU(uname(e.target.value))} /><label for="lp" class="lead" style="display:block;margin-top:.8rem">Password</label><input id="lp" class="fld" type="password" autocomplete="current-password" maxlength="100" value=${pw} onInput=${(e) => setPw(e.target.value)} />${bad && html`<p class="bad" role="status" style="margin-top:.4rem">${bad}</p>`}</div>
+    <p><small>No password yet? On your other phone, open Settings in Life and tap "Set a password".</small></p></div>
+    <div class="foot"><button class="go" disabled=${busy || !u || !pw}>${busy ? 'Opening the door…' : 'Let me in'}</button><button type="button" class="soft" onClick=${() => {
+      ui.back = false;
+      bump();
+    }}>I'm new here</button></div></form>`;
 }
 // people and routines saved in the first prototype come along
 function moveOld() {

@@ -42,6 +42,7 @@ import {
   requestsIn,
   requestsOut,
   quietIn,
+  quietWho,
   inviteLink,
   needsBack,
   accept,
@@ -76,6 +77,7 @@ import {
 } from './model.js';
 import { canSeek, findMe, known, howFar, Around } from './seek.js';
 import { INTS, TYPES, match } from './data.js';
+import { canShow, FriendsMap, sharing } from './map.js';
 import { TypeBadge } from './intro.js';
 import { openChat, NewGroup } from './chat.js';
 
@@ -86,7 +88,7 @@ const inviteText = (names, s) =>
 
 // ---------- first screen
 export function Friends() {
-  const V0 = { meet: Meet, free: Free, web: Web, boxes: Boxes }[ui.sub.friends] || Home;
+  const V0 = { map: canShow() ? FriendsMap : Home, meet: Meet, free: Free, web: Web, boxes: Boxes }[ui.sub.friends] || Home;
   return html`<${V0} />`;
 }
 function Home() {
@@ -99,9 +101,11 @@ function Home() {
     free = freeNow().filter((x) => x.u !== me()).length;
   return html`<div class="stack">
     ${req.map((r) => html`<div class="card redcard" key=${r.id}><button class="person" onClick=${() => openPerson(r.from)}><${Avatar} p=${V(r.from)} size=${52} /><span><b>${isDemo(r.from) ? P(r.from).n : '@' + P(r.from).u} wants to be friends</b><small>${r.s.length ? `How you met: ${r.s.join(', ')}` : 'No story yet'}</small></span></button><div class="row"><button style="background:var(--card);color:var(--ink)" onClick=${() => decline(r.id)}>Not now</button><button class="go" onClick=${() => accept(r.id)}>Yes, that's true</button></div></div>`)}
-    ${quietIn() > 0 && html`<div class="card soft stack tight"><h2>Somebody asked to be friends</h2><p>None of your friends know them, so I keep it quiet. If you know who it is, add their username and you're friends right away.</p></div>`}
+    ${quietWho().map((r) => html`<div class="card soft stack tight" key=${r.id}><div class="person full"><${Avatar} p=${{ av: P(r.from).av }} size=${52} /><span><b>@${P(r.from).u} asks to be friends</b><small>None of your friends know them yet</small></span></div><p>Do you know them in real life? If you're not sure, ask them face to face first.</p><div class="row"><button style="background:var(--card)" onClick=${() => decline(r.id)}>I don't know them</button><button class="go" onClick=${() => accept(r.id)}>Yes, I know them</button></div></div>`)}
+    ${quietIn() > quietWho().length && html`<div class="card soft stack tight"><h2>Somebody asked to be friends</h2><p>None of your friends know them, so I keep it quiet. If you know who it is, add their username and you're friends right away.</p></div>`}
     ${samplesOn() && fs.some((id) => !isDemo(id)) && !pref('both') && html`<div class="card soft stack tight"><h2>Your real friends are here</h2><p>Hide the sample ones? You can bring them back in Settings.</p><div class="row"><button style="background:var(--card)" onClick=${() => setPref('both', true)}>Keep both</button><button class="go" onClick=${() => setPref('samples', false)}>Hide samples</button></div></div>`}
     <div class="tiles"><${Tile} k="meet" title="Meet people" sub="Picked by your answers" onClick=${() => go('friends', 'meet')} /><${Tile} k="free" title="Free now" sub=${free ? `${plural(free, 'friend')} up for it` : 'Who is up for it?'} badge=${free || null} onClick=${() => go('friends', 'free')} /><${Tile} k="web" title="My web" sub="How you met everyone" onClick=${() => go('friends', 'web')} /><${Tile} k="small" title="Small world" sub="Who knows who?" onClick=${() => go('friends', 'boxes')} /></div>
+    ${canShow() && html`<button class="card person full" style="background:var(--card)" onClick=${() => go('friends', 'map')}><span class="em"><${Icon} n="pin" size=${34} /></span><span><b>Friends map</b><small>${sharing() ? `You're on it till ${clock(sharing())}` : 'See each other, only if you both want to'}</small></span><${Icon} n="next" size=${20} /></button>`}
     <button class="go withicon wide" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" /> Add friends</button>
     <div class="card"><div class="between"><h2>${plural(fs.length, 'friend')}</h2>${fs.length > 1 && html`<button class="soft mini" onClick=${() => openSheet(NewGroup)}>New group</button>`}</div>
       ${fs.length > 7 && html`<input class="fld" id="fq" type="search" aria-label="Find a friend" placeholder="Find a friend" value=${q} onInput=${(e) => setQ(e.target.value)} style="margin:.6rem 0" />`}
@@ -117,6 +121,7 @@ export function AddFriends({ story = '', who = '' }) {
     [w, setW] = useState(who),
     [grp, setGrp] = useState(true),
     [res, setRes] = useState(null),
+    [busy, setBusy] = useState(false),
     names = [
       ...new Set(
         w
@@ -130,6 +135,11 @@ export function AddFriends({ story = '', who = '' }) {
   const send = async () => {
     const st0 = s.trim(),
       r = [];
+    if (info.fire) {
+      setBusy(true);
+      await info.fire.find(names);
+      setBusy(false);
+    }
     for (const u of names) {
       if (u === my().u) {
         r.push([u, 'me']);
@@ -162,7 +172,7 @@ export function AddFriends({ story = '', who = '' }) {
   return html`<${Sheet} title="Add friends"><div><label for="astory">How did you meet?</label><input id="astory" class="fld" maxlength="40" placeholder="Ski trip 2027" value=${s} onInput=${(e) => setS(e.target.value)} />${known.length > 0 && html`<div class="chips" style="margin-top:.5rem">${known.map((k) => html`<button class="chip" key=${k} onClick=${() => setS(k)}>${k}</button>`)}</div>`}</div>
     <div><label for="awho">Usernames. For a whole group, use commas</label><input id="awho" class="fld" maxlength="300" placeholder="ana_07, tim.k, jure99" autocapitalize="none" spellcheck="false" autocomplete="off" value=${w} onInput=${(e) => setW(e.target.value)} />${bad && html`<p class="bad" role="status">@${bad}: ${nameRule(bad)}</p>`}</div>
     ${names.length > 1 && html`<button class="setrow" role="switch" aria-checked=${String(grp)} onClick=${() => setGrp(!grp)}><span><b>Make a group chat too</b><small>Called "${s.trim() || 'how you met'}"</small></span><i class="sw"></i></button>`}
-    <button class="go" disabled=${!s.trim() || !names.length || !!bad} onClick=${send}>${names.length > 1 ? `Send ${names.length} requests` : 'Send request'}</button><p><small>They see your username and the story, and have to say yes.</small></p><//>`;
+    <button class="go" disabled=${busy || !s.trim() || !names.length || !!bad} onClick=${send}>${busy ? 'Looking…' : names.length > 1 ? `Send ${names.length} requests` : 'Send request'}</button><p><small>They see your username and the story, and have to say yes.</small></p><//>`;
 }
 
 // ---------- someone's profile
@@ -300,7 +310,7 @@ function Meet() {
         })}</div>`
       }
     <h2>People you'd click with</h2><div class="chips">${a.map((i) => html`<button class="chip" key=${i} aria-pressed=${String(f === i)} onClick=${() => setF(f === i ? null : i)}><${Icon} n=${i} size=${18} />${INTS[i]}</button>`)}</div>
-    ${ps.map((x) => html`<${MeetCard} key=${x.id} x=${x} />`)}${!ps.length && html`<div class="empty"><${Face} av=${{ c: 6, e: 'wink', m: 'smile', t: 'cap', h: 4 }} size=${110} /><p>${f ? 'Nobody with that yet. Try another one.' : 'Nobody new right now. When more people join, they show up here.'}</p></div>`}`
+    ${ps.map((x) => html`<${MeetCard} key=${x.id} x=${x} />`)}${!ps.length && html`<div class="empty"><${Face} av=${{ c: 6, e: 'wink', m: 'smile', t: 'cap', h: 4 }} size=${110} /><p>${f ? 'Nobody with that yet. Try another one.' : info.fire ? 'Nobody yet. Friends of your friends show up here, never complete strangers.' : 'Nobody new right now. When more people join, they show up here.'}</p></div>`}`
     }
     <div class="card dark"><h2>First time meeting?</h2><p>Public place, daylight if you can, and bring a friend. Never send your address or money. If it feels wrong, leave and block.</p></div></div>`;
 }

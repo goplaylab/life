@@ -21,7 +21,13 @@
 - **Play:** hide and seek across the city with GPS, a shrinking border and a ping every few minutes. And spy, secret missions and photo hunt for one phone on the table.
 - **Settings:** five colours, day and night, bigger text, sounds, a daily limit, who can find you, download or delete everything.
 
-## Use it with your friends
+## Try it
+
+**[Open Life](https://goplaylab.github.io/life/)**, make a profile, then tap your face and **Invite friends**. Whoever scans the code or opens the link becomes your friend. Set a password in Settings, so you can log in on another phone.
+
+This version keeps its data on Firebase. `firestore.rules` decides who may read and change what, and `js/fire.js` is the app's side of it. For a copy of your own, make a Firebase project with Firestore and the sign-in methods Anonymous and Email/Password, publish the rules there, and put your project's config and address in `js/firebase-config.js`.
+
+## Use it with your friends, on your own server
 
 Life comes with its own small server, so one computer at home is enough. There is nothing to install except [Node](https://nodejs.org) 18 or newer.
 
@@ -68,6 +74,8 @@ Plain JavaScript modules, [Preact](https://preactjs.com) and [htm](https://githu
 | `server.mjs` | The server: who may see and change what, live updates, uploads |
 | `push.mjs`, `js/notify.js` | Notifications, straight from your server to the phones |
 | `js/server.js` | The app's side of that server |
+| `js/fire.js`, `js/firebase-config.js`, `firestore.rules` | The same for Firebase, and who may see and change what there |
+| `js/map.js` | The friends map |
 | `js/clean.js` | Checks everything that comes from other people |
 | `js/model.js` | Friends, groups, crowns, plans, the week planner |
 | `js/data.js` | Questions, types, ideas, sample friends |
@@ -85,7 +93,7 @@ Plain JavaScript modules, [Preact](https://preactjs.com) and [htm](https://githu
 
 ## Privacy
 
-Photos and videos are made smaller and lose their location and camera details before they are saved. That happens on the phone. Under 18s and adults are never suggested to each other. Strangers only see a username and a drawn face. In hide and seek, players see where you are at each ping, and the server forgets it when the game ends. When you're free, friends can see how far away you are to about half a kilometre, if you switch that on.
+Photos and videos are made smaller and lose their location and camera details before they are saved. That happens on the phone. Under 18s and adults are never suggested to each other. Strangers only see a username and a drawn face. In hide and seek, players see where you are at each ping, and it's deleted when the game ends. Nobody is on the friends map until they switch it on themselves, for friends they pick and only for a few hours. When you're free, friends can see how far away you are to about half a kilometre, if you switch that on.
 
 ## Thanks to
 

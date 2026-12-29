@@ -239,6 +239,7 @@ export function Add({ story = false, g = '' }) {
     setBusy('Opening…');
     try {
       if ((file.type || '').startsWith('video') || /\.(mp4|mov|webm|m4v)$/i.test(file.name)) {
+        if (info.fire) throw { message: "Videos can't go to other phones yet. A photo works." };
         const v = await openVideo(file);
         setF({ k: 'video', file, ...v });
       } else {
@@ -258,8 +259,8 @@ export function Add({ story = false, g = '' }) {
     }} />`;
   const B = (id, i, t, s, acc, str) =>
     html`<label for=${id}><${Icon} n=${i} size=${34} /><b>${t}</b><small>${s}</small><input id=${id} type="file" accept=${acc} onChange=${(e) => pick(e, str)} /></label>`;
-  return html`<${Sheet} title="Share a moment">${busy ? html`<p role="status"><b>${busy}</b></p>` : html`<div class="pickers">${B('up-photo', 'image', 'Photo', 'Stays in memories', 'image/*', false)}${B('up-video', 'video', 'Video', 'Up to a minute', 'video/*', false)}${B('up-story', 'story', 'Story', 'Gone after a day', 'image/*,video/*', true)}</div>`}
-    <p><small>${info.upload ? 'Location and camera details are removed from photos and videos before anyone sees them.' : 'Only people invited as Editor can add photos. Ask whoever invited you.'}</small></p><//>`;
+  return html`<${Sheet} title="Share a moment">${busy ? html`<p role="status"><b>${busy}</b></p>` : html`<div class="pickers">${B('up-photo', 'image', 'Photo', 'Stays in memories', 'image/*', false)}${!info.fire && B('up-video', 'video', 'Video', 'Up to a minute', 'video/*', false)}${B('up-story', 'story', 'Story', 'Gone after a day', info.fire ? 'image/*' : 'image/*,video/*', true)}</div>`}
+    <p><small>${info.upload ? (info.fire ? 'Location and camera details are removed from photos before anyone sees them. Videos come later.' : 'Location and camera details are removed from photos and videos before anyone sees them.') : 'Only people invited as Editor can add photos. Ask whoever invited you.'}</small></p><//>`;
 }
 function Compose({ f, story, g: g0, back }) {
   const gs = myGroups().filter((g) => !g.dm && !g.demo),
