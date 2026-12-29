@@ -14,7 +14,7 @@ const SAY = {
 const said = (e) => {
   throw { message: SAY[e?.code] || 'No connection. Try again.' };
 };
-export const account = (F, auth, known) => {
+export const account = (F, auth) => {
   const card = (u, pw) => F.EmailAuthProvider.credential(mail(u), pw),
     hasPass = () => auth.currentUser?.providerData.some((p) => p.providerId === 'password') || false;
   return {
@@ -24,10 +24,7 @@ export const account = (F, auth, known) => {
       await F.reauthenticateWithCredential(auth.currentUser, card(u, old)).catch(said);
       await F.updatePassword(auth.currentUser, pw).catch(said);
     },
-    async login(u, pw) {
-      const was = auth.currentUser;
-      await F.signInWithEmailAndPassword(auth, mail(u), pw).catch(said);
-      if (was?.isAnonymous && !known()) await F.deleteUser(was).catch(() => {}); // it was only there to look around
-    },
+    // the nameless account this browser had until now stays behind, empty
+    login: (u, pw) => F.signInWithEmailAndPassword(auth, mail(u), pw).catch(said),
   };
 };

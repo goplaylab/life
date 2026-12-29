@@ -231,6 +231,7 @@ export async function fireStore(onDown) {
     clearTimeout(late);
     late = setTimeout(share, 900);
   }
+  const joined = new Map(); // who is in a group that I have just changed myself
   const audience = (who) => [me, ...[...(who === 'pals' ? pals : folk)].sort()].slice(0, 190);
   // who may see one of my documents?
   const forWhom = (c, d) => {
@@ -242,7 +243,7 @@ export async function fireStore(onDown) {
     }
     if (c === 'places') return [me, ...audience('pals').filter((u) => u !== me && (!d.who || d.who.includes(u)))];
     if (MINE.includes(c)) return audience('folk');
-    if (d.g) return known('groups', d.g)?.m || [me];
+    if (d.g) return joined.get(d.g) || known('groups', d.g)?.m || [me];
     return c === 'plans' ? d.m || [me] : audience('pals');
   };
   // Somebody became a friend, left, or joined a group: tell my documents who may see them now
@@ -250,6 +251,8 @@ export async function fireStore(onDown) {
     if (leaving || !seen.get(me)?.d) return;
     if (!['links', 'groups', 'circles', 'cards'].every((c) => list(c).fresh)) return;
     const put = (c, id, part) => F.setDoc(ref(c, id), part, { merge: true }).catch((e) => console.warn('Life:', c, e.code));
+    // yesterday's games
+    for (const [id, g] of lists.get('games')?.docs || []) if (g.at < Date.now() - 1.1 * DAY) F.deleteDoc(ref('games', id)).catch(() => {});
     // the rough place of somebody who was free is forgotten when the time is up
     const free = known('frees', me);
     if (free?.p && !(free.free > Date.now())) put('frees', me, { p: null });
@@ -452,6 +455,13 @@ export async function fireStore(onDown) {
         if (old || Object.values(s).some((v) => v)) if (Object.keys(s).length) b.set(ref(side.c, id), { ...s, aud: audience(side.who) }, { merge });
         return sent(b.commit());
       }
+      if (c === 'groups' && d.m) {
+        joined.set(id, d.m);
+        const w = put(at, x),
+          done = () => joined.get(id) === d.m && joined.delete(id);
+        w.then(() => setTimeout(done, 3000), done);
+        return sent(w);
+      }
       if (c === 'me' || c === 'links' || c === 'groups' || c === 'names' || c === 'games') return sent(put(at, x));
       if (c === 'reports') return sent(put(at, { ...x, at: Date.now() }));
       // "I'm not in this photo": the one thing others may change in a moment
@@ -460,7 +470,15 @@ export async function fireStore(onDown) {
       const more = { aud: forWhom(c, d0) };
       if (c === 'msgs') more.wk = week(Date.parse(d0.d + 'T12:00:00Z') || Date.now());
       if (c === 'moments') more.mo = new Date(d0.at || Date.now()).toISOString().slice(0, 7);
-      return sent(put(at, { ...x, ...more }));
+      return sent(
+        put(at, { ...x, ...more }).catch(async (e) => {
+          // somebody joined or left the group a moment ago, and I didn't know yet
+          const g = e?.code === 'permission-denied' && d0.g && (await F.getDoc(ref('groups', d0.g)).catch(() => null)),
+            m = g?.exists() && g.data().m;
+          if (!m || m.join() === more.aud.join()) throw e;
+          return put(at, { ...x, ...more, aud: m });
+        }),
+      );
     };
     return {
       get: async () => {
@@ -546,11 +564,17 @@ export async function fireStore(onDown) {
         () => false,
       ),
     media: files.fetch,
-    ...account(F, auth, () => !!seen.get(me)?.d),
+    ...account(F, auth),
     leaving: () => (leaving = true),
     // everything else about me, and then the account itself
     async remove(key) {
-      for (const [c, id] of [['circles', me], ['frees', me], ['places', me], ['spots', me], ...(key ? [['keys', key]] : [])])
+      for (const [id, g] of list('groups').docs)
+        if (g.m.includes(me))
+          await (
+            g.dm || g.m.length < 2 ? F.deleteDoc(ref('groups', id)) : F.setDoc(ref('groups', id), { m: g.m.filter((u) => u !== me) }, { merge: true })
+          ).catch(() => {});
+      const mine = [...(lists.get('games')?.docs || [])].filter(([, g]) => g.by === me).map(([id]) => ['games', id]);
+      for (const [c, id] of [...mine, ['circles', me], ['frees', me], ['places', me], ['spots', me], ...(key ? [['keys', key]] : [])])
         await F.deleteDoc(ref(c, id)).catch(() => {});
       await F.deleteUser(auth.currentUser).catch(() => {});
       ['life-by', 'life-skew', 'life-hunt'].forEach((k) => keep(k, ''));
