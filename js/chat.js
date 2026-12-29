@@ -69,6 +69,7 @@ import { openPerson, AddFriends } from './friends.js';
 import { show } from './moments.js';
 import { TopicBar, TopicField, GroupInvite, canInvite, topic } from './nearby.js';
 import { Qr } from './settings.js';
+import { Pins, PinButton } from './pins.js';
 
 const bottom = () => {
   const m = document.getElementById('main');
@@ -113,7 +114,7 @@ function Room({ g, gs }) {
           bump();
         }}><${Faces} ps=${others(x).map(V)} size=${30} max=${3} /><span>${topic(x.n) ? topic(x.n).e + ' ' : ''}${cut(groupName(x), 18)}</span>${x.id !== g.id && unread(x.id) ? html`<i class="un" title="New messages"></i>` : ''}</button>`,
     )}<button class="pill add" aria-label="New group" onClick=${() => openSheet(NewGroup)}><${Icon} n="plus" size=${22} /></button></div>
-    ${!g.dm && html`<${TodayBar} g=${g} /><${TopicBar} g=${g} />`}</div>
+    ${!g.dm && html`<${TodayBar} g=${g} />`}<div class="pinline">${!g.dm && html`<${TopicBar} g=${g} />`}<${Pins} g=${g} /><${PinButton} g=${g} /></div></div>
     <div class="log" role="log" aria-label=${`Chat with ${groupName(g)}`} ref=${box}>
       ${g.demo && !g.dm && html`<p class="sep">Sample friends. They answer by themselves.</p>`}${!n && !g.demo && html`<p class="sep">Say something. Or plan something.</p>`}
       ${l.map((m, i) => html`<${Bubble} key=${m.i} m=${m} last=${l[i - 1]} next=${l[i + 1]} g=${g} />`)}

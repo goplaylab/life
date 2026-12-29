@@ -31,6 +31,7 @@ const FILES = [
   'js/moments.js',
   'js/nearby.js',
   'js/notify.js',
+  'js/pins.js',
   'js/plan.js',
   'js/play.js',
   'js/seek.js',

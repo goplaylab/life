@@ -14,6 +14,7 @@
 
 - **Intro:** name, a username that is yours for good, a drawn face or a photo, and seven questions that decide who you'd click with.
 - **Chat:** groups with a captain for the day. Buddy asks five quick questions and turns the answers into a plan.
+- **Pinned on top:** share an order (10 kg of oranges, everybody takes some), vote, who brings what, a countdown or a note. In Slovenian too, if your phone is.
 - **Plan:** your week, your routines, help when three groups want the same Friday, and a shared list of things to do together this year.
 - **Moments:** photos, stories and videos for friends only. The feed has an end. Group photos can stay locked until the next morning.
 - **Notifications:** only when a friend needs you, if you want them at all.
@@ -83,6 +84,7 @@ Plain JavaScript modules, [Preact](https://preactjs.com) and [htm](https://githu
 | `js/intro.js` | The first steps and the tour |
 | `js/chat.js`, `js/buddy.js` | Chat, check-in, Buddy |
 | `js/plan.js` | The week, routines, answers |
+| `js/pins.js` | What's pinned on top of a chat: shared orders, votes, who brings what, countdowns, notes |
 | `js/moments.js`, `js/media.js` | Photos, stories, videos, memories |
 | `js/friends.js` | Friends, matching, free now, small world |
 | `js/play.js` | Games on one phone, and the hide and seek demo |

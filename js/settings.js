@@ -54,6 +54,7 @@ import { openPlan } from './plan.js';
 import { show } from './moments.js';
 import { MyRank, hoursTogether } from './bonds.js';
 import { DealNews } from './nearby.js';
+import { openPin, pinLine } from './pins.js';
 
 export const VERSION = '1.0';
 const saveMe = (part) => patch('profiles', me(), part);
@@ -408,11 +409,14 @@ export function Activity() {
     heart: () => 'loves your moment',
     tag: (x) => `was with you${x.m.cap ? `: "${x.m.cap}"` : ''}`,
     plan: (x) => `asks: ${x.p.t}?`,
+    pin: (x) => `pinned ${pinLine(x.p)}`,
+    took: (x) => `is in on ${pinLine(x.p)}`,
     wish: (x) => `wants it too: ${x.t}`,
     nudge: () => 'says: we need you',
   };
   const tap = (x) => {
     if (x.k === 'plan') return openPlan(x.p.id);
+    if (x.k === 'pin' || x.k === 'took') return openPin(x.p.id);
     if (x.k === 'nudge') return openChat(x.g);
     if (x.k === 'wish') {
       closeAll();

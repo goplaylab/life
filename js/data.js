@@ -772,6 +772,24 @@ export function seed(me, was) {
   rs('nik', { usual: 'in', kart: 'in' });
   rs('zala', { usual: 'in', volley: 'in' });
   rs('tilen', { volley: 'short' });
+  W.plans[id('p.oranges')] = {
+    pin: 'box',
+    t: 'Oranges',
+    g: id('g.usual'),
+    n: 10,
+    unit: 'kg',
+    eur: 1.6,
+    why: "Maja's aunt drives them here. Pick up at Maja's.",
+    by: id('maja'),
+    x: [],
+    demo: true,
+    at: now - 6 * H,
+  };
+  for (const [k, q] of [
+    ['maja', 3],
+    ['zala', 3],
+  ])
+    W.rsvps[id(k)].r[id('p.oranges')] = { s: 'in', q, at: now - 5 * H };
   const mo = (k, by, h, o) => {
     W.moments[id('m.' + k)] = { by: id(by), at: now - h * H, k: 'photo', demo: true, ...o, who: (o.who || []).map(id) };
   };

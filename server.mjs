@@ -437,7 +437,19 @@ function tell(me, c, id, old, neu) {
   } else if (c === 'plans' && !old) {
     for (const u of neu.g ? col('groups').get(neu.g)?.m || [] : neu.m || [])
       if (mayRead(u, c, id, neu))
-        notify(u, { title: `${nameFor(u, me)}: ${short(neu.t, 40)}?`, body: 'Say if you are in.', tag: 'plan', now: true, go: ['plan'] }, me);
+        notify(
+          u,
+          neu.pin
+            ? {
+                title: `${nameFor(u, me)} pinned ${short(neu.t, 40)}`,
+                body: 'Have a look on top of the chat.',
+                tag: 'pin',
+                now: true,
+                go: ['chat', neu.g],
+              }
+            : { title: `${nameFor(u, me)}: ${short(neu.t, 40)}?`, body: 'Say if you are in.', tag: 'plan', now: true, go: ['plan'] },
+          me,
+        );
   } else if (c === 'games' && !old) {
     for (const u of neu.m)
       if (mayRead(u, c, id, neu))

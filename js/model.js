@@ -530,13 +530,30 @@ export const pick = (gid, p, quiet) => {
 // ---------- plans: one evening or every week
 export const members = (p) => (p.g ? G(p.g)?.m : p.m) || [];
 const real = (p) => (p.g ? !!G(p.g) && mineToo(G(p.g)) : p.by === me() || isDemo(p.id) || isFriend(p.by));
-export const plansMine = () => [...D.plans].map(([id, p]) => ({ ...p, id })).filter((p) => !p.log && members(p).includes(me()) && !p.off && real(p));
+export const plansMine = () =>
+  [...D.plans].map(([id, p]) => ({ ...p, id })).filter((p) => !p.log && !p.pin && members(p).includes(me()) && !p.off && real(p));
 export const rsvp = (pid, u) =>
   D.rsvps.get(u)?.r?.[pid]?.s || (u === me() ? D.rsvps.get('demo.me')?.r?.[pid]?.s : null) || (D.plans.get(pid)?.by === u ? 'in' : null);
 export const answer = (pid, s) => {
   const demo = isDemo(pid),
     id = demo ? 'demo.me' : me();
   return patch('rsvps', id, { ...(demo && { demo: true }), r: { [pid]: { s, at: Date.now() } } });
+};
+// what is pinned on top of a chat, see pins.js
+export const pinsOf = (g) => {
+  const no = blocked();
+  return [...D.plans]
+    .map(([id, p]) => ({ ...p, id }))
+    .filter((p) => p.pin && !p.off && (g ? p.g === g : true) && G(p.g)?.m.includes(me()) && G(p.g).m.includes(p.by) && real(p) && !no.includes(p.by))
+    .sort((a, b) => b.at - a.at);
+};
+const pinWho = (id, u) => (isDemo(id) && u === me() ? 'demo.me' : u);
+export const pinAns = (id, u) => D.rsvps.get(pinWho(id, u))?.r?.[id];
+export const answerPin = (id, a) => {
+  const was = pinAns(id, me()),
+    // whoever wants less keeps their place in the queue
+    at = was?.q && a.q && a.q <= was.q ? was.at : Date.now();
+  return patch('rsvps', pinWho(id, me()), { ...(isDemo(id) && { demo: true }), r: { [id]: { s: a.q || a.l?.length ? 'in' : 'no', at, ...a } } });
 };
 export const coming = (p) => members(p).filter((u) => ['in', 'short', 'home'].includes(rsvp(p.id, u)));
 export const missing = (p) => members(p).filter((u) => !rsvp(p.id, u));
@@ -796,6 +813,13 @@ export function activity() {
   }
   for (const x of all()) if (x.by !== m && x.who?.includes(m)) l.push({ k: 'tag', at: x.at, u: x.by, m: x });
   for (const p of plansMine()) if (p.by !== m && !p.rep && !over(p) && !rsvp(p.id, m)) l.push({ k: 'plan', at: p.at, u: p.by, p });
+  for (const p of pinsOf())
+    if (p.by !== m) !pinAns(p.id, m) && !p.demo && l.push({ k: 'pin', at: p.at, u: p.by, p });
+    else
+      for (const u of G(p.g).m) {
+        const a = u !== m && pinAns(p.id, u);
+        if (a && a.s === 'in') l.push({ k: 'took', at: a.at, u, p });
+      }
   for (const x of wishes()) if (x.u === m) for (const u in x.want) if (u !== m) l.push({ k: 'wish', at: x.want[u], u, t: x.t });
   for (const g of myGroups()) for (const x of msgs(g.id)) if (x.nudge === m && x.u !== m) l.push({ k: 'nudge', at: x.at, u: x.u, g: g.id });
   const no = blocked();

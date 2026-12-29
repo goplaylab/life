@@ -2934,6 +2934,147 @@ a.btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* pinned on top of a chat */
+.pinline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+.pinline .topicbar {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+.pinadd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  margin-left: auto;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+}
+.pins {
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.pin {
+  flex: 0 0 min(13.5rem, 72%);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 3.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  scroll-snap-align: start;
+}
+.card > .pine {
+  padding-left: 0.6rem;
+}
+.pins.one .pin {
+  flex: 1 0 100%;
+}
+.pin .e,
+.pine {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.pin > span:last-child {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.2;
+}
+.pin b,
+.pin small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin .meter {
+  display: block;
+  height: 0.4rem;
+  margin-top: 0.25rem;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.stepper button {
+  flex: none;
+  width: 3.4rem;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.stepper .fld {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+.pinrow > span:not(.av) {
+  min-width: 0;
+}
+.pinrow > span:nth-child(2) {
+  flex: 1;
+}
+.pinp {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--soft);
+  font-weight: 800;
+}
+.line {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 1rem;
+  background: var(--soft);
+  color: var(--ink);
+  text-align: left;
+  border: 3px solid transparent;
+}
+.line[aria-pressed='true'] {
+  border-color: var(--blue);
+}
+.line > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--blue);
+  opacity: 0.2;
+}
+.line > span:not(.faces) {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.2;
+}
 .deal {
   flex: none;
   background: #ff5a3c;

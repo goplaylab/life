@@ -192,7 +192,14 @@ const SHAPE = {
   rsvps: (v) => ({
     r: map(v.r, 4000, (x) => {
       const s = one(obj(x).s, ['in', 'short', 'home', 'no']);
-      return s && { s, at: time(x.at) };
+      return (
+        s && {
+          s,
+          at: time(x.at),
+          ...(x.q > 0 && { q: num(x.q, 0, 99999) }),
+          ...(Array.isArray(x.l) && { l: [...new Set(x.l.filter((i) => Number.isInteger(i) && i >= 0 && i < 12))] }),
+        }
+      );
     }),
   }),
   plans(v) {
@@ -202,7 +209,38 @@ const SHAPE = {
       d = day(v.d),
       a = mins(v.a),
       t = str(v.t, 40).trim();
-    if (!t || !id(v.by) || !(g || m.length) || !(d || rep.length)) return null;
+    if (!t || !id(v.by) || !(g || m.length)) return null;
+    // something pinned on top of a chat
+    if (v.pin) {
+      const pin = one(v.pin, ['box', 'poll', 'bring', 'count', 'note']),
+        l = arr(v.l, 12, (x) => str(x, 40).trim()),
+        n = num(v.n, 0, 99999);
+      if (!g || !pin || (pin === 'box' && !n) || (pin === 'count' && !day(v.on)) || (['poll', 'bring'].includes(pin) && !l.length)) return null;
+      return {
+        t,
+        g,
+        pin,
+        by: v.by,
+        at: time(v.at),
+        why: str(v.why, 300),
+        ...(day(v.on) && { on: v.on }),
+        ...(l.length && { l }),
+        ...(pin === 'box' && {
+          n,
+          unit: one(v.unit, ['kg', 'l', 'pc', 'box'], 'pc'),
+          eur: num(v.eur, 0, 99999),
+          // people without Life, written down by whoever made it
+          x: arr(v.x, 60, (x) => {
+            const o = obj(x),
+              name = str(o.n, 24).trim(),
+              q = num(o.q, 0, 99999);
+            return name && q && id(o.i) && { i: o.i, n: name, q, at: time(o.at) };
+          }),
+          paid: map(v.paid, 200, (x) => x === true),
+        }),
+      };
+    }
+    if (!(d || rep.length)) return null;
     return {
       t,
       g: g || null,
