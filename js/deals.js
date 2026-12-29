@@ -12,7 +12,7 @@ export const DEALS = [
     city: 'Ljubljana',
     at: [46.0669, 14.5447],
     url: 'https://woop.fun/en/ljubljana-karting/',
-    seen: '2026-12-29',
+    seen: '2026-12-15',
   },
   {
     id: 'woopfam',
@@ -25,7 +25,7 @@ export const DEALS = [
     at: [46.0669, 14.5447],
     days: [6],
     url: 'https://woopljubljana.si/ljubljana-karting/',
-    seen: '2026-12-29',
+    seen: '2026-11-17',
   },
   {
     id: 'klub300',
@@ -38,7 +38,7 @@ export const DEALS = [
     at: [46.0739, 14.4847],
     days: [1, 2, 3, 4],
     url: 'https://klub300.com/',
-    seen: '2026-12-29',
+    seen: '2026-12-01',
   },
   {
     id: 'klubshoes',
@@ -51,7 +51,7 @@ export const DEALS = [
     at: [46.0739, 14.4847],
     months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     url: 'https://klub300.com/cenik/',
-    seen: '2026-12-29',
+    seen: '2026-12-28',
   },
   {
     id: 'cinetue',
