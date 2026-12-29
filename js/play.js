@@ -4,7 +4,7 @@ import { Icon, City, FaceAt, Tile } from './art.js';
 import { me, my, myGroups, groupName, nameOf } from './model.js';
 import { PLACES, MISSIONS, HUNT, PEOPLE } from './data.js';
 import { info } from './store.js';
-import { Seek, SeekCall, canSeek } from './seek.js';
+import { Seek, SeekCall, canSeek, canMap, Streets, Thanks, flat, gps, here, follow } from './seek.js';
 
 const NAME = { hs: 'Hide and seek', spy: 'Spy', mission: 'Secret missions', hunt: 'Photo hunt' };
 export const playTitle = () => NAME[ui.sub.play] || 'Play';
@@ -14,12 +14,12 @@ export function Play() {
   if (k) return html`<${Party} k=${k} key=${k} />`;
   ui.demo = false;
   return html`<div class="stack play">${canSeek() && html`<${SeekCall} />`}<div class="tiles">${[
-    ['hs', 'Hide and seek', canSeek() ? 'For real, with GPS' : 'The city is the board'],
+    ['hs', 'Hide and seek', canSeek() ? 'For real, with GPS' : canMap() ? 'On your real streets' : 'The city is the board'],
     ['spy', 'Spy', 'One of you has no idea'],
     ['mission', 'Secret missions', "Do it, don't get caught"],
     ['hunt', 'Photo hunt', 'Three in a row wins'],
   ].map(([x, t, s]) => html`<${Tile} key=${x} k=${x} title=${t} sub=${s} onClick=${() => go('play', x)} />`)}</div>
-    <div class="card stack tight"><h2>Ready for tonight</h2><p>Spy, secret missions and photo hunt work right now on this one phone, even without signal once the app is open. ${canSeek() ? 'Hide and seek needs all of you outside, each with a phone.' : 'Hide and seek shows how the city game plays, against sample friends.'}${info.own && !window.isSecureContext ? ' For the real one with GPS, open Life through an https address.' : ''}</p></div></div>`;
+    <div class="card stack tight"><h2>Ready for tonight</h2><p>Spy, secret missions and photo hunt work right now on this one phone, even without signal once the app is open. ${canSeek() ? 'Hide and seek needs all of you outside, each with a phone.' : canMap() ? 'Hide and seek plays on the real streets around you, against sample friends.' : 'Hide and seek shows how the city game plays, against sample friends.'}${info.own && !window.isSecureContext ? ' For the real one with GPS, open Life through an https address.' : ''}</p></div></div>`;
 }
 
 // ---------- party games. ui.game keeps a round alive while you look at other tabs
@@ -166,11 +166,22 @@ const step = (o, t, v, dt) => {
   return false;
 };
 const CREW = ['maja', 'luka', 'nik', 'zala'].map((k) => ({ k, p: PEOPLE[k] }));
+// the real streets around me, once I said yes, and a hunt on foot that goes on while I look at another tab
+const place = { c: null, foot: null };
+const said = () => {
+  try {
+    return localStorage.getItem('life-map') === '1';
+  } catch {
+    return false;
+  }
+};
 function HideSeek() {
   const [size, setSize] = useState(45),
     [every, setEvery] = useState(5),
     [, paint] = useState(0),
-    G0 = useRef(null),
+    G0 = useRef(place.foot),
+    [real, setReal] = useState(!!place.foot),
+    [busy, setBusy] = useState(false),
     svg = useRef(),
     note = useRef(['', 0]),
     g = G0.current,
@@ -182,18 +193,26 @@ function HideSeek() {
     let raf,
       last = performance.now();
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
       const s = G0.current;
-      if (s?.on) {
-        tick(s, dt);
+      if (s?.real) {
+        // a real hunt runs by the clock, also while the phone was locked
+        const t = Date.now();
+        if (s.on && t - s.last > 400) {
+          walked(s);
+          for (let d = Math.min(3600, (t - s.last) / 1000); d > 0 && s.on; d--) tick(s, Math.min(1, d));
+          s.last = t;
+          paint((x) => x + 1);
+        }
+      } else if (s?.on) {
+        tick(s, Math.min(0.05, (now - last) / 1000));
         paint((x) => x + 1);
       }
+      last = now;
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     const hide = () => {
-      if (document.hidden && G0.current?.on) halt('Paused');
+      if (document.hidden && G0.current?.on && !G0.current.real) halt('Paused');
     };
     document.addEventListener('visibilitychange', hide);
     return () => {
@@ -201,6 +220,34 @@ function HideSeek() {
       document.removeEventListener('visibilitychange', hide);
     };
   }, []);
+  const walked = (s) => {
+    if (!gps.p) return;
+    const f = flat(place.c, gps.p);
+    s.me = { x: 50 + f.x / 10, y: 50 + f.y / 10 }; // one unit is 10 metres
+  };
+  const locate = async () => {
+    setBusy(true);
+    const x = await here();
+    setBusy(false);
+    if (!x) {
+      toast(
+        gps.err === 'no'
+          ? 'Life may not see your location. Allow it for this page in your phone settings'
+          : 'No GPS here. Try it near a window or outside',
+      );
+      return false;
+    }
+    place.c = x.p;
+    try {
+      localStorage.setItem('life-map', '1');
+    } catch {}
+    paint((n) => n + 1);
+    return true;
+  };
+  useEffect(() => {
+    if (canMap() && said() && !place.c) locate();
+  }, []);
+  useEffect(() => (real && place.c ? follow() : undefined), [real, !!place.c]);
   const halt = (t) => {
     G0.current.on = false;
     say(t, 0);
@@ -211,10 +258,13 @@ function HideSeek() {
     s.next = s.t + s.every;
     s.flash = 1;
   };
-  const start = () => {
+  const start = async () => {
+    if (real && !(await locate())) return; // the border goes around where I stand now
     const R = size,
       s = {
         on: true,
+        real,
+        last: Date.now(),
         t: 0,
         R0: R,
         R,
@@ -225,6 +275,7 @@ function HideSeek() {
       };
     ping(s);
     G0.current = s;
+    place.foot = real ? s : null;
     blip('ok');
     say('Hiders had 10 minutes. Go!');
     paint((x) => x + 1);
@@ -245,7 +296,8 @@ function HideSeek() {
     say(by ? `${by} found ${h.p.n}!` : `Got ${h.p.n}! Now seeking with you`);
   };
   function tick(s, dt) {
-    s.t += dt * RATE;
+    const v = s.real ? 0.025 : 1; // on foot: samples stroll at about 3 km/h
+    s.t += s.real ? dt / 60 : dt * RATE;
     s.R = s.R0 * (1 - (0.5 * s.t) / LEN);
     s.flash = Math.max(0, (s.flash || 0) - dt);
     if (s.t >= LEN) return end(s, 'Time! The hiders win', false);
@@ -254,7 +306,7 @@ function HideSeek() {
       say("Ping! That's where they are now");
       blip();
     }
-    if (s.to && step(s.me, s.to, 11, dt)) s.to = null;
+    if (!s.real && s.to && step(s.me, s.to, 11, dt)) s.to = null;
     const c = { x: 50, y: 50 },
       out = D(s.me, c) > s.R;
     if (out && !s.out) {
@@ -265,7 +317,7 @@ function HideSeek() {
     for (const h of s.h) {
       if (h.got) {
         const t = s.h.filter((x) => !x.got && x.seen).sort((a, b) => D(h, a.seen) - D(h, b.seen))[0];
-        if (t) step(h, t.seen, 5, dt);
+        if (t) step(h, t.seen, 5 * v, dt);
         const q = s.h.find((x) => !x.got && D(x, h) < 3);
         if (q) {
           grab(s, q, h.p.n);
@@ -274,26 +326,26 @@ function HideSeek() {
         continue;
       }
       if (D(h, c) > s.R - 3) {
-        step(h, c, 5, dt);
+        step(h, c, 5 * v, dt);
         h.go = spot(s.R * 0.8);
         continue;
       }
       if ((h.rest -= dt) > 0) continue;
-      if (step(h, h.go, 3, dt)) {
+      if (step(h, h.go, 3 * v, dt)) {
         h.go = spot(s.R * 0.85);
-        h.rest = 2 + Math.random() * 4;
+        h.rest = (2 + Math.random() * 4) / v;
       }
     }
-    s.near = s.h.find((h) => !h.got && D(h, s.me) < 8);
+    s.near = s.h.find((h) => !h.got && D(h, s.me) < (s.real ? 4 : 8));
   }
   const walk = (e) => {
-    if (!g?.on) return;
+    if (!g?.on || g.real) return;
     const b = svg.current.getBoundingClientRect();
     g.to = { x: ((e.clientX - b.left) / b.width) * 100, y: ((e.clientY - b.top) / b.height) * 100 };
   };
   const keys = (e) => {
     const k = { ArrowUp: [0, -9], ArrowDown: [0, 9], ArrowLeft: [-9, 0], ArrowRight: [9, 0] }[e.key];
-    if (!k || !g?.on) return;
+    if (!k || !g?.on || g.real) return;
     e.preventDefault();
     g.to = { x: Math.min(99, Math.max(1, g.me.x + k[0])), y: Math.min(99, Math.max(1, g.me.y + k[1])) };
   };
@@ -308,22 +360,23 @@ function HideSeek() {
   return html`<div class="stack">${
     run &&
     html`<div class="hud"><div><b>${clock(LEN - g.t)}</b><small>left</small></div><div><b>${clock(g.next - g.t)}</b><small>to next ping</small></div><div><b>${g.h.filter((h) => !h.got).length}</b><small>hiding</small></div><button class="red mini" onClick=${() => {
-      if (g.on) halt('Everyone stopped. All phones buzz.');
+      if (g.on) halt(g.real ? 'Paused' : 'Everyone stopped. All phones buzz.');
       else {
         g.on = true;
+        g.last = Date.now();
         say('', 1);
         paint((x) => x + 1);
       }
     }}>${g.on ? 'Stop all' : 'Resume'}</button></div>`
   }
-    <div class="game"><svg ref=${svg} class="map" viewBox="0 0 100 100" tabindex="0" aria-label="Game map. Tap to walk, or use the arrow keys." onPointerDown=${walk} onKeyDown=${keys}>${city}
+    <div class="game"><svg ref=${svg} class="map" viewBox="0 0 100 100" tabindex="0" aria-label=${g?.real ? 'Map of the streets around you' : 'Game map. Tap to walk, or use the arrow keys.'} onPointerDown=${walk} onKeyDown=${keys}>${place.c ? html`<${Streets} c=${place.c} k=${0.1} />` : city}
       <path d=${`M-1-1H101V101H-1zM${50 - R} 50a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0z`} fill="#1d1830" fill-rule="evenodd" opacity=".5" /><circle cx="50" cy="50" r=${R} fill="none" stroke="#ff5a3c" stroke-width="1.200" stroke-dasharray="3 1.600" />
       ${
         !g
           ? html`${CREW.map((c, i) => html`<${FaceAt} p=${c.p} x=${[30, 68, 72, 34][i]} y=${[34, 30, 66, 70][i]} r="4.800" o=".8" />`)}<${FaceAt} p=${my()} x="50" y="50" r="6.500" />`
           : html`${g.h.map((h) => (h.got || over ? html`<${FaceAt} key=${h.k} p=${h.p} x=${h.x} y=${h.y} r="4.200" />` : html`<g key=${h.k}>${g.flash > 0 && html`<circle cx=${h.seen.x} cy=${h.seen.y} r=${4 + (1 - g.flash) * 12} fill="none" stroke="#ff5a3c" stroke-width="1" opacity=${g.flash} />`}<${FaceAt} p=${h.p} x=${h.seen.x} y=${h.seen.y} r="4.200" o=".62" /><text x=${h.seen.x} y=${h.seen.y + 9} font-size="4" text-anchor="middle" fill="var(--ink)" stroke="var(--land)" stroke-width="1.200" paint-order="stroke">${g.t - h.seen.at < 1 ? 'now' : Math.floor(g.t - h.seen.at) + ' min ago'}</text>${h === g.near && html`<${FaceAt} p=${h.p} x=${h.x} y=${h.y} r="4.800" />`}</g>`))}
         ${g.to && html`<path d=${`M${g.me.x} ${g.me.y}L${g.to.x} ${g.to.y}`} stroke="#2f55e8" stroke-width=".9" stroke-dasharray="1.500 1.500" /><circle cx=${g.to.x} cy=${g.to.y} r="1.300" fill="#2f55e8" />`}<circle cx=${g.me.x} cy=${g.me.y} r="8" fill="#2f55e8" opacity=".22" /><${FaceAt} p=${my()} x=${g.me.x} y=${g.me.y} r="4.800" />`
-      }</svg>
+      }</svg>${place.c && html`<${Thanks} />`}
       ${showMsg && html`<div class="over" role="status">${msg}</div>`}${
         run &&
         g.on &&
@@ -336,13 +389,27 @@ function HideSeek() {
       }</div>
     ${
       !run &&
-      html`${over && html`<h2 class="center">${over}</h2>`}<p>You're the seeker. Tap the map to walk. You only see where hiders were at the last ping. Get close, then scan their code.</p>
+      html`${over && html`<h2 class="center">${over}</h2>`}${
+        canMap() &&
+        (place.c
+          ? html`<div class="seg" role="group" aria-label="How do you play?">${[
+              [false, 'Tap to walk'],
+              [true, 'Walk for real'],
+            ].map(
+              ([x, t]) =>
+                html`<button type="button" key=${t} aria-pressed=${String(real === x)} onClick=${() => {
+                  setReal(x);
+                  G0.current = place.foot = null;
+                }}>${t}</button>`,
+            )}</div>`
+          : html`<button class="go" disabled=${busy} onClick=${locate}>${busy ? 'Finding you' : 'Use the real map around me'}</button><small>The streets come from OpenStreetMap, which sees the area you look at. Life keeps your exact spot on this phone.</small>`)
+      }<p>${real ? "You're the seeker, and you really walk. Sample friends hide around you, and you only see where they were at the last ping. Get within 40 metres, then scan their code." : "You're the seeker. Tap the map to walk. You only see where hiders were at the last ping. Get close, then scan their code."}</p>
       <div class="card stack tight"><div><div class="between"><label for="hsize">Border</label><b>${size * 20} m wide</b></div><input id="hsize" type="range" min="26" max="46" value=${size} onInput=${(
         e,
       ) => {
         setSize(+e.target.value);
         G0.current = null;
       }} /></div><div><div class="between"><label for="hping">Ping every</label><b>${plural(every, 'minute')}</b></div><input id="hping" type="range" min="2" max="10" value=${every} onInput=${(e) => setEvery(+e.target.value)} /></div></div>
-      <button class="go" style="min-height:3.500rem;font-size:1.250rem" onClick=${start}>${over ? 'Play again' : 'Start the hunt'}</button><small>Sped up here: a 45 minute game takes 90 seconds. For real: on foot only, and no roads, rails or private property as hiding spots.</small>`
+      <button class="go" style="min-height:3.500rem;font-size:1.250rem" disabled=${busy} onClick=${start}>${busy ? 'Finding you' : over ? 'Play again' : 'Start the hunt'}</button><small>${real ? "45 minutes, on foot only. Samples don't know roads, water or fences: stay on paths, look up from the phone, and never go onto rails or private property. 40 metres is close enough." : 'Sped up here: a 45 minute game takes 90 seconds. For real: on foot only, and no roads, rails or private property as hiding spots.'}</small>`
     }</div>`;
 }

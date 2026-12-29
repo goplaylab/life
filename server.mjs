@@ -634,7 +634,7 @@ const OPEN = /^(index\.html|sw\.js|manifest\.webmanifest|(css|js|vendor|fonts|ic
 const inline = [...fs.readFileSync(path.join(HERE, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)]
   .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`)
   .join(' ');
-const CSP = `default-src 'self'; script-src 'self' ${inline}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
+const CSP = `default-src 'self'; script-src 'self' ${inline}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
 
 const small = (req) => /\bgzip\b/.test(req?.headers['accept-encoding'] || '');
 const json = (res, x, status = 200, req = null) => {
@@ -814,7 +814,7 @@ async function files(req, res, url) {
 const STATUS = { not_granted: 401, not_found: 404, rate_limited: 429, too_large: 413, unavailable: 503 };
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Referrer-Policy', 'strict-origin'); // the map wants to know which site asks, never which page
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);

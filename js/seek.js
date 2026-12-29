@@ -5,6 +5,7 @@ import {
   html,
   useState,
   useEffect,
+  useMemo,
   ui,
   bump,
   go,
@@ -31,6 +32,31 @@ const MIN = 6e4;
 export const now = () => Date.now() + (info.own?.skew || 0); // the server's clock, so all phones count alike
 export const canSeek = () => !!info.own && window.isSecureContext && 'geolocation' in navigator;
 
+// ---------- the real streets under a game, from OpenStreetMap. c is the middle of the picture, k how many of its 100 units one metre is
+const TILES = 'https://tile.openstreetmap.org';
+export const canMap = () => !window.claude && window.isSecureContext && 'geolocation' in navigator; // inside Claude nothing may load from outside
+export function Streets({ c, k }) {
+  const cos = Math.cos((c[0] * Math.PI) / 180),
+    wide = 100 / k, // metres in the picture
+    z = Math.max(2, Math.min(19, Math.round(Math.log2((40075016 * cos * 480) / 256 / wide)))),
+    n = 2 ** z,
+    s = ((40075016 * cos) / n) * k, // one tile, in units
+    X = ((c[1] + 180) / 360) * n,
+    Y = ((1 - Math.asinh(Math.tan((c[0] * Math.PI) / 180)) / Math.PI) / 2) * n,
+    r = 50 / s;
+  return useMemo(() => {
+    const l = [];
+    for (let y = Math.max(0, Math.floor(Y - r)); y <= Math.min(n - 1, Math.floor(Y + r)); y++)
+      for (let x = Math.floor(X - r); x <= Math.floor(X + r); x++) l.push([((x % n) + n) % n, y, x]);
+    return html`<rect width="100" height="100" fill="var(--land)" /><g class="tiles">${l.map(
+      ([a, y, x]) =>
+        html`<image key=${`${z}/${x}/${y}`} href=${`${TILES}/${z}/${a}/${y}.png`} x=${50 + (x - X) * s} y=${50 + (y - Y) * s} width=${s + 0.08} height=${s + 0.08} preserveAspectRatio="none" onError=${(e) => e.currentTarget.remove()} />`,
+    )}</g>`;
+  }, [z, X, Y, s]);
+}
+export const Thanks = () =>
+  html`<a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`;
+
 // ---------- the rules
 const from = (g) => g.go + g.hide * MIN, // now the seekers may look
   until = (g) => from(g) + g.len * MIN,
@@ -40,7 +66,7 @@ const from = (g) => g.go + g.hide * MIN, // now the seekers may look
   edge = (g, t) => (g.go ? g.r * (1 - 0.5 * Math.min(1, Math.max(0, (t - from(g)) / (g.len * MIN)))) : g.r), // it shrinks to half
   step = (g, t) => (g.end ? 'over' : !g.go ? 'wait' : t < from(g) ? 'hide' : 'seek');
 // metres east and south of the middle. Exact enough for a city
-const flat = (c, p) => ({ x: (p[1] - c[1]) * 111320 * Math.cos((c[0] * Math.PI) / 180), y: (c[0] - p[0]) * 110574 }),
+export const flat = (c, p) => ({ x: (p[1] - c[1]) * 111320 * Math.cos((c[0] * Math.PI) / 180), y: (c[0] - p[0]) * 110574 }),
   apart = (a, b) => {
     const f = flat(a, b);
     return Math.hypot(f.x, f.y);
@@ -70,11 +96,11 @@ export const running = () => (canSeek() ? games().find((g) => !g.end && g.in[me(
 const current = () => games().find((g) => !g.end && g.in[me()]) || callFor() || games().find((g) => g.end && g.in[me()] && seen().seek !== g.id);
 
 // ---------- my phone during a game, whatever screen is open
-const gps = { p: null, acc: 0, at: 0, err: '' };
+export const gps = { p: null, acc: 0, at: 0, err: '' };
 const took = (x) => Object.assign(gps, { p: [x.coords.latitude, x.coords.longitude], acc: Math.round(x.coords.accuracy), at: Date.now(), err: '' });
 const refused = (e) => (gps.err = e.code === 1 ? 'no' : 'weak');
 const BEST = { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 };
-const here = () =>
+export const here = () =>
   new Promise((ok) =>
     navigator.geolocation.getCurrentPosition(
       (x) => ok(took(x)),
@@ -82,6 +108,11 @@ const here = () =>
       { ...BEST, maximumAge: 10000 },
     ),
   );
+// follow me while a screen is open
+export const follow = () => {
+  const w = navigator.geolocation.watchPosition(took, refused, BEST);
+  return () => navigator.geolocation.clearWatch(w);
+};
 const round = (p) => p.map((x) => +x.toFixed(5));
 const finish = (id, why) => patch('games', id, { end: now(), why, c: null }).catch(() => {});
 export function engine(id) {
@@ -186,7 +217,7 @@ export function Around({ l }) {
     far = Math.max(...folk.map((x) => x.d)),
     R = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 20000].find((k) => k * 1000 >= far) || 20000,
     k = 40 / (R * 1000);
-  return html`<svg class="map" viewBox="0 0 100 100" role="img" aria-label="Free friends around you"><rect width="100" height="100" fill="var(--land)" />${[1, 0.5].map((q) => html`<circle key=${q} cx="50" cy="50" r=${40 * q} fill="none" stroke="var(--block)" stroke-width="1.200" /><text x="50" y=${50 - 40 * q + 5} font-size="4" font-weight="700" text-anchor="middle" fill="var(--dim)">${R * q} km</text>`)}<path d="M50 4l2.600 5h-5.200z" fill="var(--dim)" />
+  return html`<div class="game"><svg class="map" viewBox="0 0 100 100" role="img" aria-label="Free friends around you"><${Streets} c=${gps.p} k=${k} />${[1, 0.5].map((q) => html`<circle key=${q} cx="50" cy="50" r=${40 * q} fill="none" stroke="var(--block)" stroke-width="1.200" /><text x="50" y=${50 - 40 * q + 5} font-size="4" font-weight="700" text-anchor="middle" fill="var(--dim)">${R * q} km</text>`)}<path d="M50 4l2.600 5h-5.200z" fill="var(--dim)" />
     <${FaceAt} p=${my()} x="50" y="50" r="6" />${folk.map((x) => {
       const s = x.d * k < 13 ? 13 / Math.max(1, x.d * k) : 1, // not on top of me
         a = x.d ? Math.atan2(x.f.y, x.f.x) : -1,
@@ -194,7 +225,7 @@ export function Around({ l }) {
         X = 50 + Math.cos(a) * r,
         Y = 50 + Math.sin(a) * r;
       return html`<g key=${x.u}><circle cx=${X} cy=${Y} r="8.500" fill="#ff5a3c" opacity=".28" /><${FaceAt} p=${V(x.u)} x=${X} y=${Y} r="5.400" /><text x=${X} y=${Y + 11} font-size="4.300" font-weight="700" text-anchor="middle" fill="var(--ink)" stroke="var(--land)" stroke-width="1.200" paint-order="stroke">${P(x.u).n}</text></g>`;
-    })}</svg>`;
+    })}</svg><${Thanks} /></div>`;
 }
 
 // ---------- screens
@@ -362,7 +393,7 @@ function Radar({ g, t }) {
     I = gps.p && put1(gps.p),
     bar = [50, 100, 200, 500].filter((m) => m * k < 30).pop() || 50;
   return html`<div class="game"><svg class="map" viewBox="0 0 100 100" role="img" aria-label="Radar with the border and the last pings">
-    <rect width="100" height="100" fill="var(--land)" />${[1, 2, 3].map((i) => html`<circle key=${i} cx="50" cy="50" r=${(43 * i) / 3} fill="none" stroke="var(--block)" stroke-width=".8" />`)}<path d="M50 3V97M3 50H97" stroke="var(--block)" stroke-width=".8" />
+    <${Streets} c=${g.c} k=${k} />
     <g class="sweep"><path d="M50 50V7A43 43 0 0 1 80.400 19.600z" fill="#2f55e8" opacity=".13" /><path d="M50 50L80.400 19.600" stroke="#2f55e8" stroke-width=".7" opacity=".5" /></g>
     <path d=${`M-1-1H101V101H-1zM${50 - R} 50a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0z`} fill="#1d1830" fill-rule="evenodd" opacity=".5" /><circle cx="50" cy="50" r=${R} fill="none" stroke="#ff5a3c" stroke-width="1.200" stroke-dasharray="3 1.600" />
     <text x="50" y="6.500" font-size="5" font-weight="800" text-anchor="middle" fill="#fffaf0">N</text><path d=${`M4 94v2h${bar * k}v-2`} fill="none" stroke="#fffaf0" stroke-width=".9" /><text x="4" y="92" font-size="4" font-weight="700" fill="#fffaf0">${bar} m</text>
@@ -372,7 +403,7 @@ function Radar({ g, t }) {
       .map((s) => {
         const q = put1(s.p);
         return html`<g key=${s.u}>${t - s.at < 4000 && html`<circle class="sonar" cx=${q.x} cy=${q.y} r="8" fill="none" stroke="#ff5a3c" stroke-width="1" />`}<${FaceAt} p=${V(s.u)} x=${q.x} y=${q.y} r="4.400" o=${t - s.at > g.every * MIN + 30000 ? 0.45 : 1} ring=${seeks(g, s.u) ? '#ff5a3c' : undefined} /><text x=${q.x} y=${q.y + 9} font-size="4" font-weight="700" text-anchor="middle" fill="var(--ink)" stroke="var(--land)" stroke-width="1.200" paint-order="stroke">${since(t, s.at)}</text></g>`;
-      })}</svg></div>`;
+      })}</svg><${Thanks} /></div>`;
 }
 function Field({ g, s, t }) {
   const sk = seeks(g, me()),
