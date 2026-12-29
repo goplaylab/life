@@ -103,7 +103,8 @@ function App() {
   }, [look]); // whose link was it?
   useEffect(() => {
     if (!host) return;
-    if (host !== info.uid && (by.g || !isFriend(host))) askFriend(host, by.g ? ['g:' + by.g] : [], by.k);
+    // the paste field in friends.js waits for what comes out of this
+    ui.asked = host !== info.uid && (by.g || !isFriend(host)) ? askFriend(host, by.g ? ['g:' + by.g] : [], by.k) : 'story';
     info.net.met();
   }, [host]); // I scanned a friend's code
   if (info.gate || (ui.back && !my()?.u)) return html`<${Gate} /><${Toasts} />`;

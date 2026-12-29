@@ -117,6 +117,43 @@ function Home() {
       ${con.map((c) => html`<div class="person" key=${c.u}><${Avatar} p=${{ av: { c: 8, e: 'dot', m: 'flat', t: 'none' } }} size=${48} dim=${true} /><span><b>@${c.u}</b><small>Not on Life yet</small></span><button class="soft mini" onClick=${() => copyText(inviteText([], c.s[0] || 'life'), 'Invite copied')}>Invite</button><button class="ico" aria-label=${`Remove ${c.u}`} onClick=${() => dropContact(c.u)}><${Icon} n="close" size=${20} /></button></div>`)}</div></div>`;
 }
 
+// An invite link that opened somewhere else, like in Safari next to the Life on the Home Screen, works here too
+function PasteInvite() {
+  const [open, setOpen] = useState(false),
+    [st, setSt] = useState('');
+  const use = async (t) => {
+    const by = info.net.take(t);
+    if (!by) return false;
+    if (by.u === my().u) {
+      info.net.met();
+      setSt("That's your own link. Send it to a friend.");
+      return true;
+    }
+    const was = byName(by.u) && isFriend(byName(by.u));
+    setSt(`Looking for @${by.u}…`);
+    ui.asked = null;
+    bump(); // app.js does the rest, as if the link had opened here
+    for (let i = 0; i < 40 && !ui.asked; i++) await wait(300);
+    const r = await Promise.race([ui.asked, wait(12000)]);
+    if (r === 'both' || r === 'story') {
+      blip('win');
+      closeSheet();
+      if (was) toast(`You and ${P(byName(by.u)).n} are friends already`);
+    } else if (byName(by.u)) setSt(`This link is too old, so @${by.u} has to say yes first. Or ask them for a new one.`);
+    else setSt(`I can't find @${by.u}. Check your internet and try again.`);
+    return true;
+  };
+  const paste = async () => {
+    setSt('');
+    const t = await navigator.clipboard?.readText?.().catch(() => '');
+    if (!t || !(await use(t))) {
+      setOpen(true);
+      if (t) setSt("What you copied isn't an invite link.");
+    }
+  };
+  return html`<div class="card soft stack tight"><b>Did somebody send you a link?</b>${open && html`<input class="fld" aria-label="Invite link" placeholder="Paste it here" maxlength="400" autocapitalize="none" autocomplete="off" spellcheck="false" onInput=${(e) => use(e.target.value)} />`}${!open && html`<button class="withicon" style="background:var(--card)" onClick=${paste}><${Icon} n="link" size=${22} /> Paste invite link</button>`}${st && html`<p role="status">${st}</p>`}</div>`;
+}
+
 // ---------- add by username, with the story of how you met. One story can go to a whole group
 export function AddFriends({ story = '', who = '' }) {
   const [s, setS] = useState(story),
@@ -171,7 +208,7 @@ export function AddFriends({ story = '', who = '' }) {
   if (res)
     return html`<${Sheet} title="Done"><div>${res.map(([u, k]) => html`<div class="person"><${Avatar} p=${byName(u) ? V(byName(u)) : { av: { c: 8, e: 'dot', m: 'flat', t: 'none' } }} size=${44} /><span><b>@${u}</b><small>${WORD[k]}</small></span></div>`)}</div>
     ${fresh.length > 0 && html`<div class="card soft stack tight"><h2>Bring them in</h2><p>${inviteText(fresh, s.trim())}</p><button class="go" onClick=${() => copyText(inviteText(fresh, s.trim()), 'Invite copied')}>Copy the invite</button></div>`}<button class="soft" onClick=${closeSheet}>Close</button><//>`;
-  return html`<${Sheet} title="Add friends"><div><label for="astory">How did you meet?</label><input id="astory" class="fld" maxlength="40" placeholder="Ski trip 2027" value=${s} onInput=${(e) => setS(e.target.value)} />${known.length > 0 && html`<div class="chips" style="margin-top:.5rem">${known.map((k) => html`<button class="chip" key=${k} onClick=${() => setS(k)}>${k}</button>`)}</div>`}</div>
+  return html`<${Sheet} title="Add friends">${info.net?.take && html`<${PasteInvite} />`}<div><label for="astory">How did you meet?</label><input id="astory" class="fld" maxlength="40" placeholder="Ski trip 2027" value=${s} onInput=${(e) => setS(e.target.value)} />${known.length > 0 && html`<div class="chips" style="margin-top:.5rem">${known.map((k) => html`<button class="chip" key=${k} onClick=${() => setS(k)}>${k}</button>`)}</div>`}</div>
     <div><label for="awho">Usernames. For a whole group, use commas</label><input id="awho" class="fld" maxlength="300" placeholder="ana_07, tim.k, jure99" autocapitalize="none" spellcheck="false" autocomplete="off" value=${w} onInput=${(e) => setW(e.target.value)} />${bad && html`<p class="bad" role="status">@${bad}: ${nameRule(bad)}</p>`}</div>
     ${names.length > 1 && html`<button class="setrow" role="switch" aria-checked=${String(grp)} onClick=${() => setGrp(!grp)}><span><b>Make a group chat too</b><small>Called "${s.trim() || 'how you met'}"</small></span><i class="sw"></i></button>`}
     <button class="go" disabled=${busy || !s.trim() || !names.length || !!bad} onClick=${send}>${busy ? 'Looking…' : names.length > 1 ? `Send ${names.length} requests` : 'Send request'}</button><p><small>They see your username and the story, and have to say yes.</small></p><//>`;

@@ -1,5 +1,5 @@
 // First start: three pictures, who you are, a username for good, a face, seven questions, your type.
-import { html, useState, useEffect, useRef, cx, uname, bump, ui, toast, blip, confetti, shuffle, go, wait } from './lib.js';
+import { html, useState, useEffect, useRef, cx, uname, bump, ui, toast, blip, confetti, shuffle, go, wait, copyText } from './lib.js';
 import { Icon, Face, Avatar, Head, HEAD, HAIR, EYES, MOUTH, TOPS, INTRO, Crew, Logo } from './art.js';
 import { D, info, put, patch, upload, dropMedia, nameRule, nameFree, claimName, freeName, fallBack, loadSamples } from './store.js';
 import { ASK, TYPES, typeOf, match } from './data.js';
@@ -94,6 +94,14 @@ export const TypeBadge = ({ ty }) => {
   const t = TYPES[ty] || TYPES.spark;
   return html`<span class="type" style=${`background:${t.c};color:${t.t}`}><${Icon} n=${t.i} size=${20} />${t.n}</span>`;
 };
+
+function ToHome() {
+  const [done, set] = useState(false),
+    b = info.fire.by();
+  return done
+    ? html`<p class="center" role="status"><b>Copied.</b> Now open Life from your Home Screen, then tap Friends, Add friends and Paste invite link.</p>`
+    : html`<button class="soft" onClick=${async () => set(await copyText(`${info.fire.link}-${b.u}-${b.k}${b.g ? '-' + b.g : ''}`, 'Invite copied'))}>Life is on my Home Screen</button>`;
+}
 
 // ---------- the flow
 const FULL = ['hello', 'table', 'photos', 'name', 'user', 'face', ...ASK.map((q) => 'q:' + q.k), 'type', 'rules'];
@@ -345,7 +353,7 @@ export function Intro({ redo }) {
           html`<button class="setrow" role="switch" aria-checked=${String(v)} onClick=${() => up({ [k]: !v })}><span><b>${t}</b><small>${sub}</small></span><i class="sw"></i></button>`,
       )}</div>
       <div class="stack tight"><b>Who can send friend requests?</b><div class="seg">${[...(d.adult ? [['all', 'Everyone']] : []), ['fof', 'Friends of friends'], ['none', 'Nobody']].map(([v, t]) => html`<button aria-pressed=${String((d.req || (d.adult ? 'all' : 'fof')) === v)} onClick=${() => up({ req: v })}>${t}</button>`)}</div></div>
-      ${crowd && html`<div><label for="inv" class="lead">Did a friend invite you? Type their username</label><input id="inv" class="fld" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="You can leave this empty" value=${inv} onInput=${(e) => up({ inv: uname(e.target.value) })} />${inv && html`<p role="status" class=${byName(inv) ? 'ok withicon' : ''} style="margin-top:.4rem">${byName(inv) ? html`<${Icon} n="check" size=${20} /> I tell @${inv} that you're here` : 'Nobody with that username yet'}</p>`}</div>`}
+      ${crowd && html`<div><label for="inv" class="lead">Did a friend invite you? Type their username or paste their link</label><input id="inv" class="fld" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="You can leave this empty" value=${inv} onInput=${(e) => up({ inv: info.net?.take?.(e.target.value)?.u || uname(e.target.value) })} />${inv && html`<p role="status" class=${byName(inv) ? 'ok withicon' : ''} style="margin-top:.4rem">${byName(inv) ? html`<${Icon} n="check" size=${20} /> I tell @${inv} that you're here` : 'Nobody with that username yet'}</p>`}</div>`}
       <p class="lead"><b>One promise:</b> meet new people in a public place, bring a friend the first time, and never share your address.</p>`;
   };
   return html`<div class="intro">${s === 'hello' ? html`<div class="bar1"></div>` : html`<div class="bar1"><button class="ico" aria-label="Back" onClick=${back}><${Icon} n="back" /></button><div class="prog1" role="progressbar" aria-valuenow=${pct} aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><i style=${`width:${pct}%`}></i></div>${redo ? html`<button class="ico" aria-label="Close" onClick=${end}><${Icon} n="close" /></button>` : html`<span style="width:.5rem"></span>`}</div>`}
@@ -357,6 +365,9 @@ export function Intro({ redo }) {
         ui.back = true;
         bump();
       }}>I have a profile already</button>`
+    }${
+      // on an iPhone every link opens in Safari, and Safari knows nothing about the Life on the Home Screen
+      s === 'hello' && info.fire && navigator.standalone === false && info.fire.by() && html`<${ToHome} />`
     }</div></div>`;
 }
 // a private Life on somebody's own server: you need the code from the invite, or from your other phone

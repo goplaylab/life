@@ -103,11 +103,12 @@ export async function fireStore(onDown) {
   }
   const me = user.uid;
   // an invite: who handed it out, with a key that makes us friends right away
-  const inv = /^#hi-([a-z][a-z0-9_.]{2,15})-([a-z0-9]{10,24})(?:-([a-z0-9]{12}))?$/i.exec(location.hash);
-  if (inv) {
+  const take = (t) => {
+    const inv = /#hi-([a-z][a-z0-9_.]{2,15})-([a-z0-9]{10,24})(?:-([a-z0-9]{12}))?(?![a-z0-9-])/i.exec(t);
+    if (!inv) return null;
     keep('life-by', JSON.stringify({ u: inv[1].toLowerCase(), k: inv[2], ...(inv[3] && { g: inv[3] }) }));
-    history.replaceState(null, '', location.pathname);
-  }
+    return api.by();
+  };
 
   // ---------- live lists. Everybody who asks for the same list shares one line to the server
   const ref = (...p) => F.doc(db, ...p),
@@ -549,6 +550,7 @@ export async function fireStore(onDown) {
     use: async (n) => ({ db: D0, user: person, assets: files })[n] || null,
     by: () => JSON.parse(kept('life-by') || 'null'),
     met: () => keep('life-by', ''),
+    take, // a link that was pasted into the app
     find,
     link: `${location.origin}${location.pathname.replace(/index\.html$/, '')}#hi`,
     // the key in my invite link. Whoever has it becomes my friend without me having to say yes again. It works for a week
@@ -581,6 +583,7 @@ export async function fireStore(onDown) {
     },
   };
 
+  if (take(location.hash)) history.replaceState(null, '', location.pathname);
   ['links', 'groups', 'circles'].forEach((c) => listen(c, people));
   setInterval(share, 6e4);
   listen('cards', tell);
