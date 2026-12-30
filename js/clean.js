@@ -215,7 +215,26 @@ const SHAPE = {
     if (v.pin === 'price') {
       const p = place(v.p),
         cost = str(v.cost, 16).trim();
-      return g && p && cost ? { t, g, pin: 'price', by: v.by, at: time(v.at), p, cost, why: str(v.why, 40).trim() } : null;
+      if (!g || !p || !cost) return null;
+      return {
+        t,
+        g,
+        pin: 'price',
+        by: v.by,
+        at: time(v.at),
+        p,
+        cost,
+        why: str(v.why, 40).trim(),
+        k: str(v.k, 40),
+        sure: v.sure !== false,
+        via: one(v.via, ['web', 'photo', 'me'], 'me'),
+        ...(url(v.url) && { url: v.url }),
+        l: arr(v.l, 80, (x) => {
+          const n = str(obj(x).n, 60).trim(),
+            c = str(obj(x).c, 20).trim();
+          return n && c && { n, c };
+        }),
+      };
     }
     if (v.pin) {
       const pin = one(v.pin, ['box', 'poll', 'bring', 'count', 'note']),

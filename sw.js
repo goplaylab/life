@@ -29,6 +29,7 @@ const FILES = [
   'js/login.js',
   'js/map.js',
   'js/media.js',
+  'js/menu.js',
   'js/model.js',
   'js/moments.js',
   'js/nearby.js',

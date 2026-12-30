@@ -11,6 +11,7 @@ import { NewPin } from './pins.js';
 import { Together, bondLine } from './bonds.js';
 import { Invite, EditMe, Activity } from './settings.js';
 import { canShow } from './map.js';
+import { TopicSheet } from './nearby.js';
 import { ui } from './lib.js';
 
 const sheet = (v, props) => () => {
@@ -28,6 +29,14 @@ const pin = () => {
   if (!g) return openSheet(NewGroup);
   go('chat', g.id);
   openSheet(NewPin, { g: g.id });
+};
+const prices = () => {
+  const gs = myGroups().filter((g) => !g.demo && !g.dm),
+    g = gs.find((x) => x.id === ui.sub.chat && x.n) || gs.find((x) => x.n) || gs[0];
+  closeAll();
+  if (!g) return openSheet(NewGroup);
+  go('chat', g.id);
+  openSheet(TopicSheet, { id: g.id });
 };
 const places = () => [
   [
@@ -55,6 +64,13 @@ const places = () => [
     'Do something',
     [
       ['plan', 'New plan', '', 'event evening calendar', sheet(NewPlan)],
+      myGroups().some((g) => !g.demo && !g.dm) && [
+        'search',
+        'Prices and menus',
+        'What things cost near you',
+        'chatgpt drinks tickets cost menu cene',
+        prices,
+      ],
       ['repeat', 'New routine', 'The same every week', 'weekly gym', sheet(NewPlan, { weekly: true })],
       ['plan', 'My week', '', 'calendar plans year wishes', to('plan', null)],
       ['hand', 'Hide and seek', '', 'game gps', to('play', 'hs')],

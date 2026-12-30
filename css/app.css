@@ -3204,6 +3204,106 @@ button.deal {
   padding: 0.55rem 0;
   border-bottom: 2px solid var(--soft);
 }
+/* price lists */
+.trust {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.trust i,
+.dot3 {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: #2fa866;
+  border: 2px solid #fffaf0;
+}
+.trust.mid i,
+.dot3.mid {
+  background: #ffd23f;
+}
+.trust.bad i,
+.dot3.bad {
+  background: #1d1830;
+}
+.trust.bad i {
+  background: #ff5a3c;
+}
+button.deal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.prices.tap > button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.45rem 0;
+  background: none;
+  color: var(--ink);
+  border-radius: 0;
+  text-align: left;
+  font-weight: 500;
+  border-bottom: 2px solid var(--soft);
+}
+.prices.tap span {
+  flex: 1;
+  min-width: 0;
+}
+.prices.tap i {
+  flex: none;
+  font-style: normal;
+  font-weight: 800;
+  background: var(--blue);
+  color: var(--onblue);
+  border-radius: 0.7rem;
+  padding: 0.2rem 0.5rem;
+}
+.total {
+  position: sticky;
+  bottom: 0;
+}
+.total small {
+  display: block;
+  color: inherit;
+}
+.total span b {
+  font-size: 1.35rem;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.step i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--soft);
+  font-style: normal;
+  font-weight: 800;
+}
+.step small {
+  display: block;
+}
+a.bigbtn {
+  display: flex;
+  min-height: 3rem;
+}
+.stepper.small button {
+  width: 2.8rem;
+  min-height: 2.6rem;
+}
+.stepper.small b {
+  min-width: 1.6rem;
+  text-align: center;
+}
 .prices small {
   display: block;
 }
