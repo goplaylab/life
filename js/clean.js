@@ -1,7 +1,7 @@
 // Everyone invited can write to the shared database, so nothing that comes out of it is taken on trust.
 // Every document is rebuilt here from the fields Life knows, before any screen sees it.
 // Broken ones are repaired, hopeless ones are dropped (null).
-import { ASK, TYPES, PICKS, SPOT } from './data.js';
+import { ASK, TYPES, SPOT } from './data.js';
 import { EYES, MOUTH, TOPS } from './art.js';
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''),
@@ -85,7 +85,8 @@ const SHAPE = {
       by: id(v.by),
       at: time(v.at),
       c: int(v.c, 0, 9),
-      ...(v.n && !v.dm && { n: str(v.n, 40) }), // what it's about, see topics.js
+      ...(v.n && !v.dm && { n: str(v.n, 40) }), // what they do together, see topics.js
+      ...(v.a && !v.dm && { a: arr(v.a, 11, (x) => str(x, 40)) }),
       ...(v.dm === true && { dm: true }),
     };
   },
@@ -102,9 +103,8 @@ const SHAPE = {
     return {
       g,
       d,
-      cap: id(v.cap) || null,
       at: time(v.at),
-      pick: one(v.pick, Object.keys(PICKS)),
+      pick: str(v.pick, 40),
       done: map(v.done, 20, (x) => x === true),
       ...(s.length && {
         plan: {

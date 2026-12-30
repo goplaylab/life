@@ -2557,14 +2557,6 @@ a.btn {
     opacity: 0;
   }
 }
-.crownin {
-  animation: bob2 2s ease-in-out infinite;
-}
-@keyframes bob2 {
-  50% {
-    translate: 0 -5px;
-  }
-}
 .still *,
 .still *::before,
 .still *::after {
@@ -2954,6 +2946,10 @@ a.btn {
   color: var(--ink);
   text-align: left;
 }
+.topicbar span {
+  flex: none;
+  white-space: nowrap;
+}
 .topicbar small {
   flex: 1;
   text-align: right;
@@ -2962,7 +2958,39 @@ a.btn {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the group's activities as big buttons */
+.acts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.acts button {
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.3rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.stack .acts button {
+  background: var(--soft);
+  color: var(--ink);
+}
+.stack .acts button[aria-pressed='true'] {
+  background: var(--blue);
+  color: var(--onblue);
+}
+.emo {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.today .emo {
+  flex: none;
+  width: 2.6rem;
+  text-align: center;
+}
 .topicbar b {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

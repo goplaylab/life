@@ -661,7 +661,7 @@ export const nextDow = (d, minEnd = 0) => {
   return addDays(t, n === 0 && nowMin() > minEnd ? 7 : n);
 };
 
-export function seed(me, was) {
+export function seed(me) {
   const W = {
       profiles: {},
       links: {},
@@ -738,7 +738,7 @@ export function seed(me, was) {
   say('usual', 'nik', 26 * 60 - 3, '20 minutes. We pick you up.');
   say('usual', 'tilen', 22 * 60, 'ok that was actually good');
   say('usual', 'maja', 38, 'noo I was 2 minutes late');
-  say('usual', 'luka', 36, 'captain pls pick food');
+  say('usual', 'luka', 36, 'somebody pick food pls');
   say('volley', 'zala', 200, 'We need a fourth for Friday');
   say('volley', 'maja', 190, 'Everyone said yes except one 👀');
   say('kart', 'luka', 400, 'New track record or I walk home');
@@ -845,13 +845,6 @@ export function seed(me, was) {
   wi('luka', 26, 'A kart race where the loser cooks', ['nik', 'maja']);
   wi('zala', 20, 'Take the first train, no matter where', ['nik', 'maja', 'luka']);
   wi('tilen', 4, 'Be the first one there, once', []);
-  // crowns: you, unless you wore it yesterday
-  const crown = (g, k, h) => {
-    W.days[`${id('g.' + g)}~${t}`] = { g: id('g.' + g), d: t, cap: k === me ? me : id(k), at: now - h * H, demo: true, done: {} };
-  };
-  crown('usual', was === me ? 'zala' : me, 0);
-  crown('volley', 'maja', 2);
-  crown('kart', 'nik', 1);
   return W;
 }
 // what sample friends answer in their chat

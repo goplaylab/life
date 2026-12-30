@@ -78,6 +78,7 @@ import {
 } from './model.js';
 import { canSeek, findMe, known, howFar, Around } from './seek.js';
 import { INTS, TYPES, match } from './data.js';
+import { search } from './topics.js';
 import { canShow, FriendsMap, sharing } from './map.js';
 import { Bond, BondAsks, bondLine, isFamily } from './bonds.js';
 import { kin, myRole, KinPick } from './kin.js';
@@ -221,7 +222,8 @@ function ByName({ story, who, c, back }) {
       }
     }
     const ids = r.filter((x) => x[2]).map((x) => x[2]);
-    if (grp && ids.length > 1) makeGroup(st0, ids.every(isDemo) ? ids : ids.filter((i) => !isDemo(i)), D.groups.size % 10);
+    if (grp && ids.length > 1)
+      makeGroup(st0, ids.every(isDemo) ? ids : ids.filter((i) => !isDemo(i)), D.groups.size % 10, [search(st0)[0]?.k || '~' + st0.slice(0, 38)]);
     blip('win');
     setRes(r);
   };

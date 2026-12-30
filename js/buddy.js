@@ -1,8 +1,9 @@
 // Buddy: understands simple lines by itself, and asks Claude for the rest when the app runs inside Claude.
 import { hm, dkey, LONG, dow, nowMin, bump, ui } from './lib.js';
 import { info, patch } from './store.js';
-import { G, st, nameOf, msgs, dayOf, facts, say, buddySays, setBusy, setDay, me, checked, pick, crownFor, isDemo, setPref } from './model.js';
+import { G, st, nameOf, msgs, dayOf, facts, say, buddySays, setBusy, setDay, me, checked, pick, acts, isDemo, setPref } from './model.js';
 import { INTS } from './data.js';
+import { topic } from './topics.js';
 import { my } from './model.js';
 
 const RULES = `You are Buddy, a small friendly helper inside "Life", an app that gets groups of friends off their phones and out together.
@@ -45,7 +46,7 @@ export async function hear(g, text) {
   if (u !== null) {
     setBusy(u);
     const d = dayOf(g),
-      again = d?.pick && crownFor(g) === me();
+      again = d?.pick && d.plan?.by === 'rules';
     if (again) pick(g, d.pick, true);
     return buddySays(g, `Got it, you're busy till ${hm(u)}. ${again ? 'I changed the plan so you can join later.' : "I'll plan around it."}`);
   }
@@ -60,12 +61,9 @@ export async function hear(g, text) {
     return buddySays(g, "No problem, I'll look for something free. Nobody else sees that.");
   }
   if (/\b(plan|today|what.*do)\b/i.test(text) && (asked || /\bplan\b/i.test(text))) {
-    if (crownFor(g) && crownFor(g) !== me()) return buddySays(g, `${nameOf(crownFor(g))} wears the crown today. Ask them nicely 👑`);
     return buddySays(
       g,
-      checked()
-        ? 'Open the bar at the top and pick drink, eat or do something. I plan the rest.'
-        : 'Answer my 5 quick questions first, then I can plan.',
+      checked() ? 'Open the bar at the top and pick what you do. I plan the rest.' : 'Answer my 5 quick questions first, then I can plan.',
     );
   }
   if (asked) return buddySays(g, 'I understand things like "busy till 8", "I\'m tired", "I\'m broke" or "make a plan".');
@@ -87,7 +85,7 @@ const context = (g) => {
           : 'no answer yet',
       };
     }),
-    crown: d?.cap ? nameOf(d.cap) : null,
+    theyLikeDoing: acts(G(g)).map((t) => t.n),
     planToday: d?.plan ? { title: d.plan.t, start: hm(d.plan.at) } : null,
     likes: (my().a?.ints || []).map((k) => INTS[k]),
     lastMessages: msgs(g)
@@ -137,7 +135,7 @@ export async function realPlan(g, kind, area, signal, onText) {
     web = info.search;
   const v = await info.ai.json(
     `Plan tonight for a group of friends in ${area}.
-Facts: ${JSON.stringify({ day: `${LONG[dow(dkey())]} ${dkey()}`, now: hm(nowMin()), ...f, theyWantTo: { drink: 'go for drinks (no alcohol suggestions)', eat: 'eat together', do: 'do an activity' }[kind] })}
+Facts: ${JSON.stringify({ day: `${LONG[dow(dkey())]} ${dkey()}`, now: hm(nowMin()), ...f, theyWantTo: { drink: 'go for drinks (no alcohol suggestions)', eat: 'eat together', do: 'do an activity' }[kind] || `do this: ${topic(kind)?.n}` })}
 ${web ? 'Search the web for real places there that are open today and fit the budget.' : 'You cannot search, so only name places you are confident exist, and say "check if it is open".'}
 Start at ${f.start} or later. ${f.lateJoiner ? `One friend joins at ${f.lateJoiner}, include that as a step.` : ''} ${f.tired ? 'Some are tired, keep it calm.' : ''} Everything must be legal and fine for teenagers, on foot or by public transport.
 Reply with only this JSON: {"title": "main place or activity, max 40 characters", "why": "one short sentence", "steps": [{"time": "HH:MM", "what": "place or activity, max 40 characters", "note": "address or tip, max 70 characters", "url": "https link or null"}]}

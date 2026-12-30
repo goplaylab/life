@@ -3,7 +3,7 @@ import { html, useState, useEffect, useRef, cx, uname, bump, ui, toast, blip, co
 import { Icon, Face, Avatar, Head, HEAD, HAIR, EYES, MOUTH, TOPS, INTRO, Crew, Logo } from './art.js';
 import { D, info, put, patch, upload, dropMedia, nameRule, nameFree, claimName, freeName, fallBack, loadSamples } from './store.js';
 import { ASK, TYPES, typeOf, match } from './data.js';
-import { my, me, P, addContact, makePlan, openGroups, isDemo, byName, askFriend } from './model.js';
+import { my, me, P, addContact, makePlan, isDemo, byName, askFriend } from './model.js';
 import { kin, flip } from './kin.js';
 import { openImage, Cropper } from './media.js';
 
@@ -216,7 +216,7 @@ export function Intro({ redo }) {
         await put('profiles', me(), p);
       }
     }
-    loadSamples(); // they know me now, and tomorrow the crown moves on
+    loadSamples(); // they know me now
     moveOld();
     if (crowd && inv && inv !== d.u && !nameRule(inv)) {
       await info.fire?.find([inv]);
@@ -228,7 +228,6 @@ export function Intro({ redo }) {
     try {
       localStorage.removeItem(KEY);
     } catch {}
-    openGroups();
     setBusy(false);
     ui.coach = 0;
     go('chat');
@@ -269,7 +268,7 @@ export function Intro({ redo }) {
     if (s === 'hello')
       return html`${INTRO.hill()}<${Logo} size=${72} /><p class="lead"><b>The app that wants you to close it.</b><br />Find your people, pick something, go outside.</p>`;
     if (s === 'table')
-      return html`${INTRO.table()}<h1>One picks. Everyone shows up.</h1><p class="lead">The first friend awake wears the crown and decides what you do. If one chair stays empty, that friend hears it from all of you.</p>`;
+      return html`${INTRO.table()}<h1>Pick something. Everyone shows up.</h1><p class="lead">Every group has its own activities, like karting, food or football. Somebody taps one and that's the plan. If one chair stays empty, that friend hears it from all of you.</p>`;
     if (s === 'photos')
       return html`${INTRO.photos()}<h1>Live it now, look at it tomorrow</h1><p class="lead">Share photos, stories and videos with friends only. There's no endless feed, and group photos can wait until the morning.</p>`;
     if (s === 'name')

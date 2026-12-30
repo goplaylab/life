@@ -2,18 +2,18 @@
 
 # Life
 
-**The app that wants you to close it.** Life gets friends off their phones and out together. The first friend awake is captain for the day and decides what everyone does. If one chair stays empty, that friend hears it from all of you.
+**The app that wants you to close it.** Life gets friends off their phones and out together. Every group has its own activities, from karting to eating out. Somebody taps one and that's the plan. If one chair stays empty, that friend hears it from all of you.
 
 | Chat | Plan | Moments |
 | --- | --- | --- |
-| ![Chat with a daily captain](docs/chat.png) | ![A week with every group in it](docs/plan.png) | ![Photos, stories and videos](docs/moments.png) |
+| ![Chat with the group's plan for today](docs/chat.png) | ![A week with every group in it](docs/plan.png) | ![Photos, stories and videos](docs/moments.png) |
 | **Hide and seek** | **Small world** | **Meet people** |
 | ![Radar with the border and where everybody was at the last ping](docs/hide-and-seek.png) | ![Guess who your friends' friends are](docs/small-world.png) | ![People who fit your answers](docs/meet.png) |
 
 ## What's in it
 
 - **Intro:** name, a username that is yours for good, a drawn face or a photo, and seven questions that decide who you'd click with.
-- **Chat:** groups with a captain for the day. Buddy asks five quick questions and turns the answers into a plan.
+- **Chat:** groups built around what you do together: one thing like karting, or drinks, food and whatever else you add. Buddy asks five quick questions and turns an activity into a plan.
 - **Pinned on top:** share an order (10 kg of oranges, everybody takes some), vote, who brings what, a countdown or a note. In Slovenian too, if your phone is.
 - **Plan:** your week, your routines, help when three groups want the same Friday, and a shared list of things to do together this year.
 - **Moments:** photos, stories and videos for friends only. The feed has an end. Group photos can stay locked until the next morning.

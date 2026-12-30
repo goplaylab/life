@@ -21,7 +21,6 @@ import {
   askFriend,
   byName,
   isFriend,
-  openGroups,
   storyRings,
 } from './model.js';
 import { flip } from './kin.js';
@@ -64,17 +63,6 @@ function Whole() {
 }
 function App() {
   useLive();
-  const mine =
-    my()?.u && !ui.booting
-      ? myGroups()
-          .filter((g) => !g.demo)
-          .map((g) => g.id)
-          .sort()
-          .join() + info.known
-      : '';
-  useEffect(() => {
-    if (mine) openGroups();
-  }, [mine]); // the first one here today takes the crown
   const came = my()?.u && !ui.booting ? waitingHere() : '';
   useEffect(() => {
     if (came) meetContacts();
@@ -159,7 +147,6 @@ async function start(kept) {
   bump();
   const daily = () => {
     if (my()?.u) {
-      openGroups();
       meetContacts();
       const l = contacts().map((c) => c.u);
       if (info.fire && l.length) info.fire.find(l.slice(-10)); // did somebody I invited join?

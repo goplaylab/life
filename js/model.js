@@ -1,7 +1,8 @@
-// What the data means: friends, groups, crowns, missions, the week planner, matching, activity.
+// What the data means: friends, groups, missions, the week planner, matching, activity.
 import { bump, rid, toast, blip, dkey, addDays, dow, daysBetween, atTime, hm, nowMin, list, LONG, feel, ui, wait } from './lib.js';
 import { kin, flip, answers, goodKin, isLove } from './kin.js';
-import { D, info, put, patch, del, ask, upload, dropMedia, claimCrown, samplesOn } from './store.js';
+import { D, info, put, patch, del, ask, upload, dropMedia, samplesOn } from './store.js';
+import { topic } from './topics.js';
 import { VENUES, SPOT, IDEAS, PICKS, match, reply, HANGS, nextDow, PEOPLE } from './data.js';
 
 export const me = () => info.uid;
@@ -378,16 +379,20 @@ export const myGroups = () =>
 export const G = (id) => D.groups.get(id);
 export const others = (g) => (g?.m || []).filter((x) => x !== me());
 export const groupName = (g) => (g?.dm ? nameOf(others(g)[0]) : g?.t || 'Group');
-export function makeGroup(t, ids, c = 0, n = '') {
+// what a group does together: n is the first activity, a the others
+export const acts = (g) => [...new Set([g?.n, ...(g?.a || [])])].map(topic).filter(Boolean);
+export const asActs = (x) => {
+  const l = [].concat(x);
+  return { n: l[0] || '', a: l.slice(1) };
+};
+export function makeGroup(t, ids, c = 0, l = []) {
   const demo = ids.some(isDemo);
   if (demo && ids.some((i) => !isDemo(i))) {
     toast("Sample friends can't join a real group");
     return null;
   }
   const id = newId(demo);
-  put('groups', id, { t, m: [me(), ...ids], by: me(), at: Date.now(), c, ...(n && { n }), ...(demo && { demo: true }) });
-  if (demo) setDay(id, { cap: me(), at: Date.now() });
-  else claimCrown(id, [me(), ...ids]);
+  put('groups', id, { t, m: [me(), ...ids], by: me(), at: Date.now(), c, ...(l.length && asActs(l)), ...(demo && { demo: true }) });
   return id;
 }
 export function dmWith(id) {
@@ -447,7 +452,7 @@ async function chime(g, t) {
   if (D.groups.has(g)) sampleSay(g, u, reply(t));
 }
 
-// ---------- today: check-in, crown, mission
+// ---------- today: check-in and what we do
 export const st = (id) => {
   const s = D.status.get(id);
   return s?.d === dkey() && knows(id) ? s : null;
@@ -475,16 +480,13 @@ export const word = (id) => {
   return s.e === 0 ? 'tired' : s.e === 2 ? 'ready' : 'free';
 };
 export const dayOf = (g) => D.days.get(`${g}~${dkey()}`);
-export const crownFor = (g) => dayOf(g)?.cap;
 export const setDay = (g, part) => {
   const id = `${g}~${dkey()}`,
     old = D.days.get(id);
   return patch('days', id, old ? part : { g, d: dkey(), cap: null, done: {}, ...(isDemo(g) && { demo: true }), ...part });
 };
-export const openGroups = () =>
-  myGroups().forEach((g) => {
-    if (!g.demo && !g.dm) claimCrown(g.id, g.m);
-  });
+// what a group can pick today: [key, name, emoji or icon]
+export const choices = (gid) => (isDemo(gid) ? Object.entries(PICKS).map(([k, [t, i]]) => [k, t, '', i]) : acts(G(gid)).map((t) => [t.k, t.n, t.e]));
 
 const xy = (id) => {
   const s = st(id);
@@ -538,9 +540,10 @@ export function plainMission(gid, pick) {
     bud = Math.min(...ids.map((id) => st(id)?.b ?? 2)),
     w = when(ids),
     tired = tiredCrew(ids),
-    opt = IDEAS[pick].filter((i) => i[1] <= bud),
+    t = PICKS[pick] ? null : topic(pick),
+    opt = t ? [[t.n]] : IDEAS[pick].filter((i) => i[1] <= bud),
     x = opt[(dow(dkey()) + ids.length) % opt.length],
-    y = IDEAS[pick === 'do' ? 'drink' : 'do'].find((i) => i[1] <= bud);
+    y = IDEAS[pick === 'do' || (t && t.kind !== 'Food and drinks') ? 'drink' : 'do'].find((i) => i[1] <= bud);
   const s = [
     [w.at, x[0], 'Agree on the exact place in the chat'],
     [w.at + 75, y[0], 'Phones in pockets'],
@@ -550,7 +553,7 @@ export function plainMission(gid, pick) {
   s.push([g, 'GAME', '20 min, one phone'], [g + 20, 'Group photo', 'Opens tomorrow at 9:00'], [g + 35, 'Home', "Text when you're in"]);
   return {
     t: x[0],
-    why: `Fits everyone's time${bud < 2 ? ' and budget' : ''}.${tired ? ' Half the group is tired, so it stays calm.' : ''}`,
+    why: `Fits everyone's time${bud < 2 && !t ? ' and budget' : ''}.${tired ? ' Half the group is tired, so it stays calm.' : ''}`,
     at: w.at,
     s: s.sort((a, b) => a[0] - b[0]).map(([h, t, n]) => ({ h, t, n })),
     by: 'rules',
@@ -573,13 +576,13 @@ export const pick = (gid, p, quiet) => {
   const plan = isDemo(gid) ? sampleMission(gid, p) : plainMission(gid, p);
   setDay(gid, { pick: p, plan, done: { 0: false } });
   if (quiet) return; // the same plan again, only the times moved
-  say(gid, PICKS[p][2], { quiet: 1 });
+  say(gid, PICKS[p]?.[2] || `${topic(p).e} ${topic(p).n} today!`, { quiet: 1 });
   if (isDemo(gid)) {
     const o = others(G(gid));
     setTimeout(
       () =>
         D.groups.has(gid) &&
-        sampleSay(gid, o[Math.floor(Math.random() * o.length)], ['yes captain', "I'm there", 'good pick'][Math.floor(Math.random() * 3)]),
+        sampleSay(gid, o[Math.floor(Math.random() * o.length)], ['yesss', "I'm there", 'good pick'][Math.floor(Math.random() * 3)]),
       1800,
     );
   }

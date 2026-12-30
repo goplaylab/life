@@ -1,4 +1,4 @@
-// Chat: groups, the crown, Buddy's check-in, today's mission.
+// Chat: groups, their activities, Buddy's check-in, today's plan.
 import {
   html,
   useState,
@@ -9,7 +9,6 @@ import {
   hm,
   clock,
   dkey,
-  addDays,
   dayName,
   nowMin,
   list,
@@ -50,7 +49,9 @@ import {
   redo,
   word,
   dayOf,
-  crownFor,
+  choices,
+  acts,
+  asActs,
   setDay,
   pick,
   spotOf,
@@ -62,12 +63,12 @@ import {
   heart,
   heartsOf,
 } from './model.js';
-import { CHECK, PICKS } from './data.js';
+import { CHECK } from './data.js';
 import { hear, realPlan, err, halt } from './buddy.js';
 import { shrink } from './media.js';
 import { openPerson, AddFriends } from './friends.js';
 import { show } from './moments.js';
-import { TopicBar, TopicField, GroupInvite, canInvite, topic } from './nearby.js';
+import { TopicBar, ActsField, PickActs, GroupInvite, canInvite, topic } from './nearby.js';
 import { Qr } from './settings.js';
 import { Pins, PinButton } from './pins.js';
 
@@ -243,7 +244,7 @@ function Say({ g }) {
     }</form>`;
 }
 
-// ---------- Buddy: five taps, then the captain picks
+// ---------- Buddy: five taps, then anybody picks what we do
 function BuddyCard({ g }) {
   const s = st(me()),
     q = s?.q ?? 0,
@@ -272,14 +273,18 @@ function BuddyCard({ g }) {
         }}><input class="fld" id="area" style="flex:1;border-color:var(--bg)" maxlength="30" aria-label="Or type your area" placeholder="Or type your area" value=${area} onInput=${(e) => setArea(e.target.value)} /></form>`
       }</div>`;
   }
-  if (!d?.pick && crownFor(g.id) === me() && nowMin() >= 21 * 60 + 30 && !ui.late)
-    return html`<div class="buddy"><header><${Avatar} p=${{ bot: 1, av: { c: 5 } }} size=${38} /><b>It's late. Sleeping is living too.</b></header><small>Whoever opens Life first tomorrow gets a fresh crown.</small><button style="background:var(--bg);color:var(--ink)" onClick=${() => {
+  if (d?.pick) return null;
+  if (nowMin() >= 21 * 60 + 30 && !ui.late)
+    return html`<div class="buddy"><header><${Avatar} p=${{ bot: 1, av: { c: 5 } }} size=${38} /><b>It's late. Sleeping is living too.</b></header><button style="background:var(--bg);color:var(--ink)" onClick=${() => {
       ui.late = true;
       bump();
     }}>We're still awake, plan something</button></div>`;
-  if (!d?.pick && crownFor(g.id) === me())
-    return html`<div class="buddy"><header><${Avatar} p=${{ bot: 1, av: { c: 5 } }} size=${38} /><b>Your call, captain. What are we doing?</b></header><div class="opts n3">${Object.entries(PICKS).map(([k, [t, i]]) => html`<button class="withicon" key=${k} onClick=${() => choose(g, k)}><${Icon} n=${i} size=${22} />${t}</button>`)}</div></div>`;
-  return null;
+  return html`<div class="buddy"><header><${Avatar} p=${{ bot: 1, av: { c: 5 } }} size=${38} /><b>What are we doing today?</b></header><${Choices} id=${g.id} onPick=${(k) => choose(g, k)} /></div>`;
+}
+// the group's own activities, and a way to add one
+function Choices({ id, onPick, on }) {
+  const l = choices(id);
+  return html`<div class="opts n3 acts">${l.map(([k, t, e, i]) => html`<button class="withicon" key=${k} aria-pressed=${on === undefined ? undefined : String(on === k)} onClick=${() => onPick(k)}>${e ? html`<span class="emo">${e}</span>` : html`<${Icon} n=${i} size=${22} />`}${t}</button>`)}${!isDemo(id) && html`<button class="withicon" onClick=${() => openSheet(PickActs, { id })}><${Icon} n="plus" size=${22} />${l.length ? 'Add' : 'Add an activity'}</button>`}</div>`;
 }
 const choose = (g, k) => {
   blip('win');
@@ -290,25 +295,13 @@ const choose = (g, k) => {
 
 function TodayBar({ g }) {
   const d = dayOf(g.id),
-    c = crownFor(g.id),
     p = d?.plan,
     done = p ? p.s.filter((_, i) => d.done?.[i]).length : 0,
     ans = g.m.filter((id) => word(id) !== 'no answer').length;
   const [t, sub] = p
     ? [p.t, `Today at ${hm(p.at)}. ${done ? `${done} of ${p.s.length} done` : 'Tap for the plan'}`]
-    : c === me()
-      ? ["You're captain today", `You opened Life first, at ${clock(d.at)}. ${checked() ? 'Pick what you do.' : 'Check in, then pick.'}`]
-      : c
-        ? [`${nameOf(c)} is captain today`, `${ans} of ${g.m.length} checked in`]
-        : [
-            'No captain yet',
-            g.m.length < 2
-              ? 'Add someone to this group.'
-              : D.days.get(`${g.id}~${addDays(dkey(), -1)}`)?.cap === me()
-                ? 'You wore the crown yesterday, so the next one up gets it.'
-                : 'The first one up gets the crown.',
-          ];
-  return html`<button class="today" onClick=${() => openSheet(Today, { id: g.id })}><${Avatar} p=${V(c || g.m[0])} size=${42} crown=${!!c} /><span><b>${t}</b><small>${sub}</small></span><${Icon} n="next" /></button>`;
+    : ['What are we doing today?', g.m.length < 2 ? 'Add someone to this group.' : `${ans} of ${g.m.length} checked in. Anybody can pick`];
+  return html`<button class="today" onClick=${() => openSheet(Today, { id: g.id })}><span class="emo">${topic(d?.pick)?.e || acts(g)[0]?.e || '👋'}</span><span><b>${t}</b><small>${sub}</small></span><${Icon} n="next" /></button>`;
 }
 
 // ---------- the whole day of one group
@@ -316,9 +309,7 @@ export function Today({ id, ask }) {
   const [real, setReal] = useState(!!ask),
     g = { ...G(id), id },
     d = dayOf(id),
-    c = crownFor(id),
-    p = d?.plan,
-    mine = c === me();
+    p = d?.plan;
   if (!g.m) return null;
   const GAME = { hs: 'City hide and seek', spy: 'Spy', mission: 'Secret missions', hunt: 'Photo hunt' },
     order = ['spy', 'mission', 'hunt', 'hs'];
@@ -337,7 +328,7 @@ export function Today({ id, ask }) {
     }
   };
   return html`<${Sheet} title=${g.t || 'Today'} tall>
-    <div class="who">${g.m.map((u) => html`<button key=${u} onClick=${() => (u === me() ? null : openPerson(u))}><${Avatar} p=${V(u)} size=${52} crown=${u === c} dim=${word(u) === 'no answer'} /><b>${nameOf(u)}</b><small>${word(u)}</small></button>`)}</div>
+    <div class="who">${g.m.map((u) => html`<button key=${u} onClick=${() => (u === me() ? null : openPerson(u))}><${Avatar} p=${V(u)} size=${52} dim=${word(u) === 'no answer'} /><b>${nameOf(u)}</b><small>${word(u)}</small></button>`)}</div>
     ${
       p && !real
         ? html`${p.xy && isDemo(id) && html`<svg class="map" viewBox="0 14 100 72" role="img" aria-label=${`Everyone's walk to ${p.t}`}><${City} />${g.m.map((u) => html`<path d=${`M${spotOf(u)[0]} ${spotOf(u)[1]}L${p.xy[0]} ${p.xy[1]}`} stroke="#ff5a3c" stroke-width="1.200" stroke-dasharray="2.500 1.600" stroke-linecap="round" />`)}<circle cx=${p.xy[0]} cy=${p.xy[1]} r="6.500" fill="#ff5a3c" stroke="#fffaf0" stroke-width="1.600" /><circle cx=${p.xy[0]} cy=${p.xy[1]} r="2" fill="#fffaf0" />${g.m.map((u) => html`<${FaceAt} key=${u} p=${V(u)} x=${Math.min(93, Math.max(7, spotOf(u)[0]))} y=${Math.min(79, Math.max(23, spotOf(u)[1]))} r="4.600" />`)}</svg>`}
@@ -350,20 +341,16 @@ export function Today({ id, ask }) {
       ${p.by === 'ai' && html`<small>Planned by Buddy with ${info.search ? 'a web search' : 'what it knows'}. Check opening hours before you go.</small>`}`
         : null
     }
-    ${!p && !real && html`<div class="card soft"><h2>${mine ? 'You wear the crown' : c ? `${nameOf(c)} decides today` : 'Nobody wears the crown'}</h2><p>${mine ? 'You were the first to open Life today, so you pick what everyone does. Tomorrow it has to be someone else.' : 'The first person to open Life each day picks what the group does. Never the same person twice in a row.'}</p></div>`}
     ${
-      mine &&
-      checked() &&
       !real &&
-      html`<div class="stack tight"><b>${p ? 'Changed your mind, captain?' : 'What are we doing?'}</b><div class="row">${Object.entries(PICKS).map(
-        ([k, [t]]) =>
-          html`<button class="soft" key=${k} aria-pressed=${String(d?.pick === k)} onClick=${() => {
-            blip();
-            pick(id, k);
-          }}>${t}</button>`,
-      )}</div></div>`
+      html`<div class="stack tight"><b>${p ? 'Something else instead?' : 'What are we doing today?'}</b><${Choices} id=${id} on=${d?.pick || ''} onPick=${(
+        k,
+      ) => {
+        blip();
+        pick(id, k);
+      }} /></div>`
     }
-    ${mine && checked() && info.ai && !isDemo(id) && (real ? html`<${Real} id=${id} kind=${d?.pick || 'eat'} done=${() => setReal(false)} />` : html`<button class="soft withicon" onClick=${() => setReal(true)}><${Icon} n="spark" /> Let Buddy find real places</button>`)}
+    ${checked() && choices(id).length > 0 && info.ai && !isDemo(id) && (real ? html`<${Real} id=${id} kind=${d?.pick || choices(id)[0][0]} done=${() => setReal(false)} />` : html`<button class="soft withicon" onClick=${() => setReal(true)}><${Icon} n="spark" /> Let Buddy find real places</button>`)}
     ${
       !checked() &&
       html`<button class="go" onClick=${() => {
@@ -408,7 +395,7 @@ function Real({ id, kind, done }) {
     setBusy('');
   };
   return html`<div class="card soft stack tight"><h2>Where are you all?</h2><p>Buddy ${info.search ? 'searches the web' : 'suggests places'} for your area, your times and your budget. Names and messages stay out of the search.</p><input class="fld" id="realarea" maxlength="60" placeholder="For example: Ljubljana centre" value=${a} onInput=${(e) => set(e.target.value)} disabled=${!!busy} aria-label="Your area" />
-    <div class="seg">${Object.entries(PICKS).map(([x, [t]]) => html`<button aria-pressed=${String(x === k)} onClick=${() => setK(x)}>${t}</button>`)}</div>
+    <div class="seg">${choices(id).map(([x, t]) => html`<button key=${x} aria-pressed=${String(x === k)} onClick=${() => setK(x)}>${t}</button>`)}</div>
     ${busy ? html`<p role="status"><b>${busy}</b> This can take a minute.</p><button class="soft" onClick=${() => ctl.current?.abort()} style="background:var(--card)">Stop</button>` : html`<div class="row"><button style="background:var(--card)" onClick=${done}>Not now</button><button class="go" disabled=${!a.trim()} onClick=${run}>Find real places</button></div>`}</div>`;
 }
 
@@ -427,12 +414,12 @@ export function PickFriends({ value, onChange, demoOnly }) {
 export function NewGroup({ name = '', ids = [] }) {
   const [t, set] = useState(name),
     [m, setM] = useState(ids),
-    [n, setN] = useState(''),
+    [n, setN] = useState([]),
     link = !!info.net && !m.some(isDemo),
-    call = t.trim() || (n ? cut(`${topic(n).n} crew`, 28) : ''),
+    call = t.trim() || (n.length ? cut(`${topic(n[0]).n} crew`, 28) : ''),
     c = D.groups.size % 10;
-  return html`<${Sheet} title="New group" tall><${TopicField} value=${n} onChange=${setN} /><div><label for="gname">What's it called?</label><input id="gname" class="fld" maxlength="28" placeholder=${n ? call : 'Ski crew'} value=${t} onInput=${(e) => set(e.target.value)} /></div><div class="stack tight"><b>Who's in?</b><${PickFriends} value=${m} onChange=${setM} /></div>
-    <button class="go" disabled=${!call || (!m.length && !link)} onClick=${() => {
+  return html`<${Sheet} title="New group" tall><${ActsField} value=${n} onChange=${setN} /><div><label for="gname">What's it called?</label><input id="gname" class="fld" maxlength="28" placeholder=${n.length ? call : 'Ski crew'} value=${t} onInput=${(e) => set(e.target.value)} /></div><div class="stack tight"><b>Who's in?</b><${PickFriends} value=${m} onChange=${setM} /></div>
+    <button class="go" disabled=${!n.length || (!m.length && !link)} onClick=${() => {
       const id = makeGroup(call, m, c, n);
       if (id) {
         blip('win');
@@ -440,7 +427,7 @@ export function NewGroup({ name = '', ids = [] }) {
         toast(`${call} is ready`);
         if (link) openSheet(GroupInvite, { id, Qr, copy: copyText });
       }
-    }}>Create group</button><button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" /> Add someone new</button><//>`;
+    }}>${n.length ? 'Create group' : 'Pick at least one activity'}</button><button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" /> Add someone new</button><//>`;
 }
 function GroupInfo({ id }) {
   const g = G(id),
@@ -453,7 +440,7 @@ function GroupInfo({ id }) {
     save({ t: t.trim() });
     toast('Renamed');
   }}>Save</button></div></div>
-    ${!g.dm && html`<${TopicField} value=${g.n} onChange=${(n) => save({ n })} />`}
+    ${!g.dm && !g.demo && html`<${ActsField} value=${acts(g).map((t) => t.k)} onChange=${(l) => (l.length ? save(asActs(l)) : toast('A group needs at least one activity. Add another one first'))} />`}
     ${canInvite(id) && html`<button class="go withicon" onClick=${() => openSheet(GroupInvite, { id, Qr, copy: copyText })}><${Icon} n="share" size=${22} /> Invite people with a link</button>`}
     <div>${g.m.map((u) => html`<button class="person" key=${u} onClick=${() => u !== me() && openPerson(u)}><${Avatar} p=${V(u)} size=${44} /><span><b>${nameOf(u)}</b><small>${P(u).u ? '@' + P(u).u : ''}</small></span></button>`)}</div>
     ${

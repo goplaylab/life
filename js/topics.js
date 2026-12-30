@@ -204,6 +204,8 @@ const T = `
 🕯️|Candles and crafts|handmade craft|shop=craft
 📓|Journaling|bullet journal scrapbook|
 #Food and drinks
+🥤|Drinks|drinking drink juice bar pub pijaca pice|amenity=cafe;amenity=bar
+🍽️|Eating out|eat eating food lunch dinner restaurant hrana kosilo|amenity=restaurant;amenity=fast_food
 🍳|Cooking|recipes kitchen kuhanje|
 🧁|Baking|cakes cookies bread|shop=pastry;shop=bakery
 🍕|Pizza|pizzeria|cuisine=pizza

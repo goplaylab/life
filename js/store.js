@@ -524,8 +524,7 @@ export async function boot() {
   }, 30000); // clocks and midnight
 }
 export function loadSamples() {
-  const was = mem.docs.get(`S/days/demo.g.usual~${addDays(dkey(), -1)}`)?.cap,
-    W = seed(info.uid, was === info.uid ? was : null),
+  const W = seed(info.uid),
     mineU = R.profiles[info.uid]?.u;
   for (const c of ALL) S[c] = W[c] || {};
   for (const id in S.profiles)
@@ -538,9 +537,6 @@ export function loadSamples() {
     if (v === null) delete S[c][i];
     else if (c !== 'status' || v.d === dkey()) S[c][i] = v;
   }
-  // remember who wore the sample crown today, so tomorrow it moves on
-  const d = `demo.g.usual~${dkey()}`;
-  if (S.days[d] && !mem.docs.has('S/days/' + d) && R.profiles[info.uid]) save('S/days/' + d, S.days[d]);
   rebuildAll();
 }
 
@@ -765,23 +761,6 @@ export async function usage() {
   return e ? { used, max: used + Math.max(0, e.quota - e.usage) } : null;
 }
 
-// ---------- sample crown and real crown: the first person to open a group today
-export async function claimCrown(g, members) {
-  const t = dkey(),
-    id = `${g}~${t}`;
-  if (isSample(g) || now('days', id)?.cap) return;
-  if (members.length > 1 && now('days', `${g}~${addDays(t, -1)}`)?.cap === info.uid) return; // not twice in a row
-  const doc = { g, d: t, cap: info.uid, at: Date.now(), done: {} };
-  if (info.mode !== 'shared') return put('days', id, doc);
-  try {
-    const d = cloud.doc('days/' + id),
-      l = await d.acquire({ holder: info.uid, ttlMs: 6000 });
-    if (!l.acquired) return;
-    const s = await d.get();
-    if (s.exists && s.data()?.cap) return;
-    await d.set(doc);
-  } catch {}
-}
 // everything about me, for "Download my data"
 export const myData = () => {
   const u = info.uid,

@@ -440,7 +440,7 @@ export const INTRO = {
       ([a, x, y]) =>
         html`<rect x=${x - 37} y=${y - 37} width="74" height="74" rx="21" fill="var(--soft)" /><${FaceAt} av=${a} x=${x} y=${y} r="29" ring="" />`,
     )}
-    <rect x="267" y="199" width="74" height="74" rx="21" fill="none" stroke="#ff5a3c" stroke-width="5" stroke-dasharray="10 8" /><g class="arrive"><rect x="267" y="199" width="74" height="74" rx="21" fill="var(--soft)" /><${FaceAt} av=${{ ...A.tilen, e: 'happy', m: 'grin' }} x="304" y="236" r="29" ring="" /></g><g class="crownin" transform="translate(180 18)"><path d="M-17 11L-20-9l12 7 8-13 8 13 12-7-3 20z" fill="#ffd23f" stroke="#1d1830" stroke-width="3" stroke-linejoin="round" /></g></svg>`,
+    <rect x="267" y="199" width="74" height="74" rx="21" fill="none" stroke="#ff5a3c" stroke-width="5" stroke-dasharray="10 8" /><g class="arrive"><rect x="267" y="199" width="74" height="74" rx="21" fill="var(--soft)" /><${FaceAt} av=${{ ...A.tilen, e: 'happy', m: 'grin' }} x="304" y="236" r="29" ring="" /></g></svg>`,
   photos:
     () => html`<svg viewBox="0 0 360 330" aria-hidden="true"><rect x="24" y="18" width="312" height="294" rx="46" fill="#2c2660" /><circle cx="284" cy="70" r="24" fill="#fff1c4" />${[
       [64, 60],
