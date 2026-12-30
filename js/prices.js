@@ -1,5 +1,5 @@
 // What places cost. Looked up by hand on the page in "url", with the day somebody looked.
-// t: topics (see topics.js), m: how to recognise the place on the map, at: roughly where, from: the short version, until: last day
+// t: topics (see topics.js), m: how to recognise the place on the map, at: where (pin: true means exactly there, so it may get a pin on the map), from: the short version, until: last day
 import { dkey, daysBetween } from './lib.js';
 const KEEP = 200, // days until a price is too old to show
   WOOP = {
@@ -14,7 +14,8 @@ const L = [
     n: 'Kino Valli',
     t: ['cinema', 'movie-nights'],
     m: /valli/i,
-    at: [44.869, 13.848],
+    at: [44.8693, 13.8478],
+    pin: true,
     from: '€5',
     l: [
       ['Normal ticket', '€5'],
@@ -29,7 +30,8 @@ const L = [
     n: 'CineStar Pula',
     t: ['cinema', 'movie-nights'],
     m: /cinestar/i,
-    at: [44.86, 13.83],
+    at: [44.8608, 13.824],
+    pin: true,
     from: 'from €5.50',
     l: [
       ['Saturday and Sunday, 11:00 to 11:59', '€5.50'],
@@ -44,7 +46,8 @@ const L = [
     n: 'Kino Labin',
     t: ['cinema', 'movie-nights'],
     m: /kino labin/i,
-    at: [45.095, 14.12],
+    at: [45.088, 14.1248],
+    pin: true,
     from: '€4 to €5',
     l: [['Ticket, depends on the film', '€4 to €5']],
     url: 'https://uciliste-labin.mojekarte.hr/hr/venue/204482/kino-labin.html',
@@ -53,7 +56,8 @@ const L = [
     n: 'Kinodvor',
     t: ['cinema', 'movie-nights'],
     m: /kinodvor/i,
-    at: [46.057, 14.51],
+    at: [46.0568, 14.5096],
+    pin: true,
     from: '€6.30',
     l: [
       ['Normal ticket', '€6.30'],
@@ -66,7 +70,8 @@ const L = [
     n: 'Cineplexx Ljubljana Rudnik',
     t: ['cinema', 'movie-nights'],
     m: /cineplexx/i,
-    at: [46.021, 14.539],
+    at: [46.0218, 14.5391],
+    pin: true,
     from: 'from €5.40',
     l: [
       ['Tuesday', '€5.40'],
@@ -100,7 +105,8 @@ const L = [
     n: 'Klub 300',
     t: ['bowling'],
     m: /klub ?300/i,
-    at: [46.0739, 14.4847],
+    at: [46.0813, 14.4691],
+    pin: true,
     from: 'from €25 a lane',
     l: [
       ['Weekend before 15:00, not in December', '€25 an hour'],
@@ -116,7 +122,8 @@ const L = [
     n: 'Green Garden',
     t: ['karting'],
     m: /green ?garden/i,
-    at: [44.885, 13.868],
+    at: [44.8853, 13.8747],
+    pin: true,
     from: 'from €15',
     l: [
       ['10 minutes, 9 hp', '€15'],
@@ -188,7 +195,8 @@ const L = [
     n: 'Kopališče Tivoli',
     t: ['swimming'],
     m: /tivoli/i,
-    at: [46.06, 14.495],
+    at: [46.0576, 14.4974],
+    pin: true,
     from: '€8',
     l: [
       ['Once', '€8'],
@@ -201,6 +209,7 @@ const L = [
     t: ['ice-skating'],
     m: /klizališt|arena/i,
     at: [44.8732, 13.8502],
+    pin: true,
     from: 'from €5',
     l: [
       ['Monday to Friday before 15:00', '€5'],
@@ -215,7 +224,8 @@ const L = [
     n: 'Hala Tivoli ice rink',
     t: ['ice-skating'],
     m: /tivoli/i,
-    at: [46.06, 14.495],
+    at: [46.06, 14.4952],
+    pin: true,
     from: '€4',
     l: [
       ['Ticket', '€4'],
@@ -229,6 +239,7 @@ const L = [
     t: ['history', 'museums-and-galleries'],
     m: /amfiteat|amphithea|pula arena|^arena$/i,
     at: [44.8732, 13.8502],
+    pin: true,
     from: '€5 to €10',
     l: [
       ['Adults', '€10'],
@@ -241,7 +252,8 @@ const L = [
     n: 'Aquarium Pula',
     t: ['aquariums', 'museums-and-galleries'],
     m: /a[qk][uv]ari/i,
-    at: [44.834, 13.833],
+    at: [44.8365, 13.8317],
+    pin: true,
     from: '€16 to €24',
     l: [
       ['Adults', '€24'],
@@ -254,7 +266,8 @@ const L = [
     n: 'Plezalni center Ljubljana',
     t: ['climbing'],
     m: /plezalni center/i,
-    at: [46.0793, 14.4781],
+    at: [46.0496, 14.5487],
+    pin: true,
     from: 'from €10',
     l: [
       ['Bouldering before 13:00', '€10'],

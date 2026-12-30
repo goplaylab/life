@@ -36,7 +36,7 @@ export const canSeek = () => !!info.net && window.isSecureContext && 'geolocatio
 // ---------- the real streets under a game, from OpenStreetMap. c is the middle of the picture, k how many of its 100 units one metre is
 const TILES = 'https://tile.openstreetmap.org';
 export const canMap = () => !window.claude && window.isSecureContext && 'geolocation' in navigator; // inside Claude nothing may load from outside
-export function Streets({ c, k }) {
+export function Streets({ c, k, onBad }) {
   const cos = Math.cos((c[0] * Math.PI) / 180),
     wide = 100 / k, // metres in the picture
     z = Math.max(2, Math.min(19, Math.round(Math.log2((40075016 * cos * 480) / 256 / wide)))),
@@ -51,7 +51,12 @@ export function Streets({ c, k }) {
       for (let x = Math.floor(X - r); x <= Math.floor(X + r); x++) l.push([((x % n) + n) % n, y, x]);
     return html`<rect width="100" height="100" fill="var(--land)" /><g class="tiles">${l.map(
       ([a, y, x]) =>
-        html`<image key=${`${z}/${x}/${y}`} href=${`${TILES}/${z}/${a}/${y}.png`} x=${50 + (x - X) * s} y=${50 + (y - Y) * s} width=${s + 0.08} height=${s + 0.08} preserveAspectRatio="none" onError=${(e) => e.currentTarget.remove()} />`,
+        html`<image key=${`${z}/${x}/${y}`} href=${`${TILES}/${z}/${a}/${y}.png`} x=${50 + (x - X) * s} y=${50 + (y - Y) * s} width=${s + 0.08} height=${s + 0.08} preserveAspectRatio="none" onLoad=${() => onBad?.(false)} onError=${(
+          e,
+        ) => {
+          e.currentTarget.style.display = 'none';
+          onBad?.(true);
+        }} />`,
     )}</g>`;
   }, [z, X, Y, s]);
 }

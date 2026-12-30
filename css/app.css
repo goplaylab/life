@@ -2855,6 +2855,15 @@ a.btn {
   user-select: none;
   -webkit-user-select: none;
 }
+.whereami {
+  position: absolute;
+  left: 50%;
+  bottom: 1.8rem;
+  transform: translateX(-50%);
+  width: auto;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px #0004;
+}
 .fmap .zoom {
   position: absolute;
   right: 0.6rem;
