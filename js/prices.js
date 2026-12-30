@@ -143,6 +143,34 @@ const L = [
     url: 'https://istra-kart.com/glavna-staza/',
   },
   {
+    n: 'Padel Warehouse Pula',
+    t: ['padel'],
+    m: /ware ?house/i,
+    at: [44.876, 13.865],
+    from: 'from €12 a court',
+    l: [
+      ['Court, 08:00 to 14:00', '€12'],
+      ['Court, 14:00 to 02:00', '€15'],
+    ],
+    note: "3 indoor courts, Labinska 2. Their list doesn't say for how long that is. It could be half an hour, so check when you book.",
+    url: 'https://padelwarehouse.sporty.plus/cjenik',
+    book: 'https://padelwarehouse.sporty.plus/courts',
+  },
+  {
+    n: 'Padel Tivoli Pula',
+    t: ['padel'],
+    m: /padel.*tivoli|tivoli.*padel/i,
+    at: [44.885, 13.835],
+    from: '€10 each',
+    l: [
+      ['One person, one hour', '€10'],
+      ['Racket', '€2'],
+      ['Balls', '€2'],
+    ],
+    url: 'https://www.visitpula.hr/hr/see-do/padel-tivoli/',
+    seen: '2026-07-28',
+  },
+  {
     n: 'Gradski bazen Pula',
     t: ['swimming'],
     m: /gradski bazen|dino makovac/i,
@@ -309,4 +337,6 @@ const L = [
 ];
 export const PRICES = L.map((x) => ({ seen: '2026-12-30', ...x }));
 const good = (x) => daysBetween(x.seen, dkey()) <= KEEP && (!x.until || x.until >= dkey());
+// somebody typed a name themselves
+export const priceNamed = (n, k) => PRICES.filter((x) => x.m.test(n) && good(x) && x.t.includes(k))[0];
 export const pricesFor = (k) => PRICES.filter((x) => x.t.includes(k) && good(x));

@@ -3,8 +3,9 @@
 import { html, useState, dkey, daysBetween, plural, openSheet, closeSheet, Sheet, toast, blip, cut, copyText, cx } from './lib.js';
 import { Icon } from './art.js';
 import { put, del } from './store.js';
-import { me, G, nameOf, newId, paidAt, pinAns, answerPin, members } from './model.js';
+import { pref, setPref, me, G, nameOf, newId, paidAt, pinAns, answerPin, members } from './model.js';
 import { flat } from './seek.js';
+import { priceNamed } from './prices.js';
 
 const DAYMS = 864e5,
   dist = (a, b) => {
@@ -62,8 +63,11 @@ const RULES = `Rules:
 - Start with the thing most people pay for.
 - One line for each thing. Put the size in the name, like "Cola 0.33 l".
 - Always write the currency, like €3.50.
-- SURE is yes only if the prices are from the place's own page, its ticket shop or a menu that is clearly recent.
-- Never guess. Leave out what you can't find. If you find nothing for a place, write only its PLACE line.
+- SURE is yes only if the prices are from the place's own page, its shop or booking page, or a menu that is clearly recent.
+- Look at the place's own website, its price list page or file (cjenik, cenik, price list, also PDF and CSV), its booking page, then Facebook, Instagram and Google Maps.
+- The name may be written a little differently, or the words may be in another order.
+- Older or unsure prices are fine, but then write SURE: no. Never make a price up.
+- Only if there is really nothing, write the PLACE line alone.
 - At most 60 lines for each place.`;
 const crowd = (n) =>
   n > 1 ? `We are ${n} people. If there is a cheaper ticket or deal for a group, a family, students or a certain day, add it as a line too.\n` : '';
@@ -78,6 +82,13 @@ export const askPhoto = (o) =>
   `I'm sending you a photo of a menu or a price list from "${title(o.n)}". Read it and write down every single thing with its price. Don't search the web and don't change the names.\n\n${FORM(title(o.n)).replace('the link where you found it', 'photo')}\n\n${RULES.replace(/- SURE is yes.*\n/, '- SURE is yes if you can read the photo well.\n')}`;
 export const askAll = (l, n, topic) =>
   `Search the web for what things cost right now at these places. It's for: ${topic}.\n${l.map((o, i) => `${i + 1}. ${where(o)}`).join('\n')}\n${crowd(n)}\nDo one after the other. ${FORM('number and name from my list')}\n\nThen the same again for the next place.\n\n${RULES}`;
+
+const askAgain = `You found no prices. Please look again, and open the pages this time, don't only read the search results:
+1. The place's own website and its price list. In Croatia it's called "cjenik", in Slovenia "cenik", and it can be a PDF or CSV file.
+2. Its booking page.
+3. Facebook, Instagram, Google Maps and local news.
+The name may be written differently, or the words may be in another order. Older prices are fine, but then write SURE: no. Never make a price up.
+Answer in the same form as before.`;
 
 // ---------- reading the answer. People paste all sorts of things, so it takes tables, lists and code blocks too
 export function parse(text, places) {
@@ -161,6 +172,7 @@ export function AskAI({ places, id, k, topic }) {
     [open, setOpen] = useState(false),
     [got, setGot] = useState(null),
     [bad, setBad] = useState(''),
+    [none, setNone] = useState(false),
     prompt = one ? askOne(places[0], n, topic) : askAll(places, n, topic);
   const read = (t) => {
     const l = parse(t, places);
@@ -170,7 +182,10 @@ export function AskAI({ places, id, k, topic }) {
       blip('ok');
       return true;
     }
-    if (t.trim().length > 12)
+    const empty = /^\W*place\s*:/im.test(t) && !/SOURCE: the link/i.test(t);
+    setNone(empty);
+    if (empty) setBad('');
+    else if (t.trim().length > 12)
       setBad(
         /PLACE: .*\n?SOURCE: the link/i.test(t)
           ? "That's the question, not the answer. Copy what ChatGPT wrote back."
@@ -202,7 +217,7 @@ export function AskAI({ places, id, k, topic }) {
     ${one && html`<a class="soft btn withicon bigbtn" target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/" onClick=${() => copyText(askPhoto(places[0]), 'Question copied. Paste it with your photo')}><${Icon} n="camera" size=${22} /> I have a photo of the menu</a>`}
     <div class="step"><i>2</i><span><b>Copy the answer</b><small>The copy button is on the grey box or under the answer.</small></span></div>
     <div class="step"><i>3</i><span><b>Paste it here</b><small>Then you see all the prices before anything is saved.</small></span></div>
-    ${open ? html`<textarea class="fld" rows="5" aria-label="The answer" placeholder="Paste the answer here" onInput=${(e) => read(e.target.value)}></textarea>` : html`<button class="go withicon" onClick=${paste}><${Icon} n="link" size=${22} /> Paste the answer</button>`}${bad && html`<p class="bad" role="status">${bad}</p>`}
+    ${open ? html`<textarea class="fld" rows="5" aria-label="The answer" placeholder="Paste the answer here" onInput=${(e) => read(e.target.value)}></textarea>` : html`<button class="go withicon" onClick=${paste}><${Icon} n="link" size=${22} /> Paste the answer</button>`}${none && html`<div class="card soft stack tight" role="status"><b>ChatGPT found no prices this time</b><p>That happens when they are hidden on a booking page. Copy this, paste it in the same chat, and it looks harder.</p><button class="go" onClick=${() => copyText(askAgain, 'Copied. Paste it in the same chat')}>Copy "look again"</button><small>Still nothing? Call them, or take a photo of the price list when you're there.</small></div>`}${bad && html`<p class="bad" role="status">${bad}</p>`}
     <button class="soft mini" onClick=${() => copyText(prompt, 'Question copied')}>Only copy the question</button><p><small>Any other AI that can search the web works too.</small></p><//>`;
 }
 
@@ -262,12 +277,18 @@ export function Paid({ o, id, plan, k, topic }) {
 }
 // a price list that came with Life
 export const Price = ({ x, plan, o, id, k, topic }) =>
-  html`<${Sheet} title=${x.n}><${Badge} x=${trust({ at: Date.parse(x.seen + 'T12:00') })} /><div class="prices">${x.l.map(([a, b]) => html`<div key=${a}><span>${a}</span><b>${b}</b></div>`)}</div>${x.note && html`<p>${x.note}</p>`}<button class="go" onClick=${() => plan(x.n)}>Plan it</button><button class="soft" onClick=${() => openSheet(Paid, { o, id, plan, k, topic })}>Get newer prices</button><small><a href=${x.url} target="_blank" rel="noopener noreferrer">Where this is from</a></small><//>`;
+  html`<${Sheet} title=${x.n}><${Badge} x=${trust({ at: Date.parse(x.seen + 'T12:00') })} /><div class="prices">${x.l.map(([a, b]) => html`<div key=${a}><span>${a}</span><b>${b}</b></div>`)}</div>${x.note && html`<p>${x.note}</p>`}<button class="go" onClick=${() => plan(x.n)}>Plan it</button>${x.book && html`<a class="soft btn withicon bigbtn" target="_blank" rel="noopener noreferrer" href=${x.book}>See free times</a>`}<button class="soft" onClick=${() => openSheet(Paid, { o, id, plan, k, topic })}>Get newer prices</button><small><a href=${x.url} target="_blank" rel="noopener noreferrer">Where this is from</a></small><//>`;
 // a place that the map doesn't know
 export function NewPlace({ at, id, k, topic, plan }) {
-  const [n, set] = useState('');
-  return html`<${Sheet} title="Which place?"><div><label for="nplace">What's it called?</label><input id="nplace" class="fld" maxlength="40" placeholder="Name of the place" value=${n} onInput=${(e) => set(e.target.value)} /></div><p><small>I put it where you are now, to about half a kilometre.</small></p><button class="go" disabled=${n.trim().length < 2} onClick=${() => {
+  const [n, set] = useState(''),
+    [c, setC] = useState(pref('town') || '');
+  return html`<${Sheet} title="Which place?"><div><label for="nplace">What's it called? Best like on Google Maps</label><input id="nplace" class="fld" maxlength="40" placeholder="Name of the place" value=${n} onInput=${(e) => set(e.target.value)} /></div><div><label for="ntown">Which town?</label><input id="ntown" class="fld" maxlength="40" placeholder="Town" value=${c} onInput=${(e) => setC(e.target.value)} /></div><p><small>I put it where you are now, to about half a kilometre.</small></p><button class="go" disabled=${n.trim().length < 2 || c.trim().length < 2} onClick=${() => {
+    const o = { n: n.trim(), p: at, city: c.trim() },
+      pr = priceNamed(o.n, k);
+    if (c.trim() !== pref('town')) setPref('town', c.trim());
     closeSheet();
-    openSheet(Paid, { o: { n: n.trim(), p: at }, id, k, topic, plan });
+    // maybe I know that one already
+    if (pr && dist(at, pr.at) < 60000) openSheet(Price, { x: pr, o: { n: pr.n, pr }, id, k, topic, plan });
+    else openSheet(Paid, { o, id, k, topic, plan });
   }}>Next</button><//>`;
 }
