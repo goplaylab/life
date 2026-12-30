@@ -22,7 +22,7 @@ import {
 } from './lib.js';
 import { Icon } from './art.js';
 import { D, info, patch } from './store.js';
-import { paidAt, me, my, G, myGroups, isDemo, say, plansMine, over, rsvp, seen, markSeen, inviteLink } from './model.js';
+import { pref, setPref, paidAt, me, my, G, myGroups, isDemo, say, plansMine, over, rsvp, seen, markSeen, inviteLink } from './model.js';
 import { TOPICS, KINDS, topic, search } from './topics.js';
 import { DEALS, FRESH } from './deals.js';
 import { pricesFor } from './prices.js';
@@ -85,56 +85,61 @@ export function DealNews() {
 
 // ---------- real places from OpenStreetMap. It only gets my rough area
 const cache = new Map();
-async function places(t, p) {
-  const c = rough(p),
-    k = t.k + c;
-  if (cache.has(k)) return cache.get(k);
+const STEPS = [1, 3, 5, 10, 25, 50], // how far, in km
+  MANY = 60;
+// Goes out step by step, so in a big city the nearest ones come first and the map doesn't have to send thousands
+async function places(t, p, far) {
   if (!t.o.length) return [];
-  for (const km of [12, 40]) {
+  const c = rough(p),
+    k = t.k + c,
+    had = cache.get(k),
+    near = (l) => l.map((x) => ({ ...x, d: dist(p, x.p) })).filter((x) => x.d <= far * 1000);
+  if (had && (had.km >= far || had.l.length >= MANY)) return near(had.l);
+  for (const km of STEPS.filter((x) => (x === far || [3, 10].includes(x)) && x <= far && x > (had?.km || 0))) {
+    // the server only gets my rough area, so look a little further than asked
     const q = `[out:json][timeout:20];(${t.o
       .map((o) => {
         const [a, b] = [o.slice(0, o.lastIndexOf('=')), o.slice(o.lastIndexOf('=') + 1)];
-        return `nwr["name"]["${a}"~"(^|;)${b}(;|$)"](around:${km * 1000},${c});`;
+        return `nwr["name"]["${a}"~"(^|;)${b}(;|$)"](around:${km * 1000 + 400},${c});`;
       })
-      .join('')});out center 80;`;
+      .join('')});out center 400;`;
     const r = await fetch('https://overpass-api.de/api/interpreter', {
       method: 'POST',
       body: new URLSearchParams({ data: q }),
       signal: AbortSignal.timeout?.(25000),
     });
     if (!r.ok) throw 0;
-    const seenN = new Set(),
-      l = (await r.json()).elements
-        .map((e) => ({
-          n: e.tags.name,
-          p: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon],
-          web: e.tags.website || e.tags['contact:website'],
-          city: e.tags['addr:city'] || '',
-          fee: e.tags.fee === 'no' ? 'Free' : /\d/.test(e.tags.charge || '') ? cut(e.tags.charge, 24) : '',
-          st: e.tags['addr:street'] ? `${e.tags['addr:street']} ${e.tags['addr:housenumber'] || ''}`.trim() : e.tags['addr:city'],
-        }))
-        .filter((x) => x.p[0] && !seenN.has(x.n) && seenN.add(x.n))
-        .map((x) => ({ ...x, d: dist(p, x.p) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 12);
-    if (l.length > 2 || km === 40) {
-      cache.set(k, l);
-      return l;
-    }
+    const l = [];
+    for (const x of (await r.json()).elements
+      .map((e) => ({
+        n: e.tags.name,
+        p: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon],
+        web: e.tags.website || e.tags['contact:website'],
+        city: e.tags['addr:city'] || '',
+        fee: e.tags.fee === 'no' ? 'Free' : /\d/.test(e.tags.charge || '') ? cut(e.tags.charge, 24) : '',
+        st: e.tags['addr:street'] ? `${e.tags['addr:street']} ${e.tags['addr:housenumber'] || ''}`.trim() : e.tags['addr:city'],
+      }))
+      .filter((x) => x.p[0])
+      .map((x) => ({ ...x, d: dist(p, x.p) }))
+      .sort((a, b) => a.d - b.d))
+      if (!l.some((y) => y.n === x.n && dist(x.p, y.p) < 500)) l.push(x); // the building and its door are one place
+    cache.set(k, { km, l });
+    if (l.length >= MANY) break;
   }
+  return near(cache.get(k).l);
 }
 // the map's places with the prices we know, and places we know that the map forgot
-const withPrices = (l, t, p) => {
+const withPrices = (l, t, p, far) => {
   const known = pricesFor(t.k).map((x) => ({ x, d: dist(p, x.at) })),
     out = l.map((o) => ({ ...o, pr: known.find(({ x }) => x.m.test(o.n) && dist(o.p, x.at) < 3000)?.x })),
     rest = known
-      .filter(({ x, d }) => d < 45000 && !out.some((o) => o.pr === x))
+      .filter(({ x, d }) => d <= far * 1000 && !out.some((o) => o.pr === x))
       .map(({ x, d }) => ({ n: x.n, d, mine: true, pr: x, q: x.n + (x.n.includes('WOOP') ? ' Ljubljana' : '') }));
   // and the ones we added ourselves
   for (const x of paidAt())
-    if (x.k === t.k && dist(p, x.p) < 45000 && ![...out, ...rest].some((o) => same(o, x)))
+    if (x.k === t.k && dist(p, x.p) <= far * 1000 && ![...out, ...rest].some((o) => same(o, x)))
       rest.push({ n: x.t, p: x.p, d: dist(p, x.p), mine: true, q: x.t });
-  return [...out, ...rest].sort((a, b) => a.d - b.d).slice(0, 20);
+  return [...out, ...rest].sort((a, b) => a.d - b.d);
 };
 // the tag: the newest thing that is known, and a dot for how far you can trust it
 const Tag = ({ x, ...more }) => {
@@ -148,36 +153,56 @@ const nice = (t) => (t.own ? t.k.slice(1) : t.n);
 function Places({ t, plan, id }) {
   const [l0, set] = useState(null),
     [st, setSt] = useState(''),
+    [max, setMax] = useState(12),
+    run = useRef(0),
+    far = STEPS.includes(pref('km')) ? pref('km') : 10,
     // a place I added myself shows up without looking again
-    l = l0 && [...l0, ...withPrices([], t, gps.p || [0, 0]).filter((x) => x.mine && !l0.some((y) => y.n === x.n))].sort((a, b) => a.d - b.d);
+    l =
+      l0 &&
+      [...l0, ...withPrices([], t, gps.p || [0, 0], far).filter((x) => x.mine && !l0.some((y) => y.n === x.n))]
+        .filter((x) => x.d <= far * 1000)
+        .sort((a, b) => a.d - b.d);
+  const look = async (p, km) => {
+    const no = ++run.current; // tapped another distance meanwhile? Then only the last one counts
+    setSt('Looking around…');
+    let own;
+    try {
+      own = withPrices(await places(t, p, km), t, p, km);
+    } catch {
+      if (no === run.current) toast('The map is busy right now. Try again in a minute');
+      own = [...(l0 || []), ...withPrices([], t, p, km).filter((x) => !l0?.some((y) => y.n === x.n))];
+      if (!l0 && !own.length) own = null;
+    }
+    if (no !== run.current) return;
+    set(own);
+    setMax(12);
+    setSt('');
+  };
   const find = async () => {
     setSt('Looking for you…');
     const p = await here();
-    if (!p) {
-      setSt('');
-      return toast(
-        gps.err === 'no' ? 'Your phone said no. Allow location for this page in its settings' : 'No GPS here. Try it near a window or outside',
-      );
-    }
-    setSt('Looking around…');
-    try {
-      set(withPrices(await places(t, p.p), t, p.p));
-    } catch {
-      const own = withPrices([], t, p.p);
-      if (own.length) set(own);
-      toast(own.length ? 'The map is busy, so these are only the places I know' : 'The map is busy right now. Try again in a minute');
-    }
+    if (p) return look(p.p, far);
     setSt('');
+    toast(gps.err === 'no' ? 'Your phone said no. Allow location for this page in its settings' : 'No GPS here. Try it near a window or outside');
   };
+  const wider = STEPS.find((x) => x > far),
+    go2 = (km) => {
+      blip();
+      setPref('km', km);
+      if (l0) look(gps.p, km);
+    },
+    pick = html`<div class="stack tight"><b>How far?</b><div class="seg km" role="group" aria-label="How far?">${STEPS.map((x) => html`<button key=${x} aria-pressed=${String(x === far)} onClick=${() => go2(x)}>${x}<small> km</small></button>`)}</div></div>`;
   const more = { id, plan, k: t.k, topic: nice(t) };
   if (!canMap()) return null;
   if (!l)
-    return html`<button class="soft withicon" disabled=${!!st} onClick=${find}><${Icon} n="pin" size=${22} /> ${st || 'Find places near me'}</button>`;
+    return html`${pick}<button class="go withicon" disabled=${!!st} onClick=${find}><${Icon} n="pin" size=${22} /> ${st || 'Find places near me'}</button>`;
   const todo = l.filter((x) => !paid(x).length && !x.pr).slice(0, 8);
-  return html`<h3>Near you</h3>${todo.length > 1 && html`<button class="go withicon" onClick=${() => openSheet(AskAI, { places: todo, ...more })}><${Icon} n="spark" size=${22} /> Get prices for ${todo.length} places</button>`}${!l.length && html`<p>Nothing on the map within 40 km.</p>`}${l.map(
-    (x) =>
-      html`<div class="placecard" key=${x.n + x.d}><div class="between"><span><b>${x.n}</b><small>${[x.mine ? `about ${Math.max(1, Math.round(x.d / 1000))} km` : metres(x.d), x.st].filter(Boolean).join(', ')}</small></span><${Tag} x=${x} ...${more} /></div><div class="row"><button class="soft mini" onClick=${() => plan(x.n)}>Plan it</button>${x.pr && html`<button class="soft mini" onClick=${() => openSheet(Price, { x: x.pr, o: x, ...more })}>Prices</button>`}<a class="soft mini btn" target="_blank" rel="noopener noreferrer" href=${/^https?:\/\//.test(x.web || '') ? x.web : `https://www.google.com/maps/search/?api=1&query=${x.q ? encodeURIComponent(x.q) : `${x.p[0]},${x.p[1]}`}`}>${/^https?:\/\//.test(x.web || '') ? 'Site' : 'Map'}</a></div></div>`,
-  )}<button class="soft" onClick=${() => openSheet(NewPlace, { at: rough(gps.p), ...more })}>Another place, or a menu</button><small>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Tap a price to see all of them and how old they are. Check if they're open before you go.</small>`;
+  return html`${pick}<div class="between"><h3>Near you</h3><small role="status">${st || (l.length ? (l.length >= MANY && l.at(-1).d < far * 800 ? `The ${l.length} nearest` : `${plural(l.length, 'place')} within ${far} km`) : '')}</small></div>${todo.length > 1 && html`<button class="go withicon" onClick=${() => openSheet(AskAI, { places: todo, ...more })}><${Icon} n="spark" size=${22} /> Get prices for ${todo.length} places</button>`}${!l.length && !st && html`<p>Nothing on the map within ${far} km.</p>${wider && html`<button class="go" onClick=${() => go2(wider)}>Look within ${wider} km</button>`}`}${l
+    .slice(0, max)
+    .map(
+      (x) =>
+        html`<div class="placecard" key=${x.n + x.d}><div class="between"><span><b>${x.n}</b><small>${[x.mine ? `about ${Math.max(1, Math.round(x.d / 1000))} km` : metres(x.d), x.st].filter(Boolean).join(', ')}</small></span><${Tag} x=${x} ...${more} /></div><div class="row"><button class="soft mini" onClick=${() => plan(x.n)}>Plan it</button>${x.pr && html`<button class="soft mini" onClick=${() => openSheet(Price, { x: x.pr, o: x, ...more })}>Prices</button>`}<a class="soft mini btn" target="_blank" rel="noopener noreferrer" href=${/^https?:\/\//.test(x.web || '') ? x.web : `https://www.google.com/maps/search/?api=1&query=${x.q ? encodeURIComponent(x.q) : `${x.p[0]},${x.p[1]}`}`}>${/^https?:\/\//.test(x.web || '') ? 'Site' : 'Map'}</a></div></div>`,
+    )}${l.length > max && html`<button class="soft" onClick=${() => setMax(max + 20)}>Show more, ${l.length - max} left</button>`}<button class="soft" onClick=${() => openSheet(NewPlace, { at: rough(gps.p), ...more })}>Another place, or a menu</button><small>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Tap a price to see all of them and how old they are. Check if they're open before you go.</small>`;
 }
 export function TopicSheet({ id }) {
   const g = G(id),
