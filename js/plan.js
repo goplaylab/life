@@ -399,7 +399,7 @@ export function NewPlan({ weekly = false, title = '', who = null, group = '', wh
     }</div>
     <${Toggle} on=${w} onChange=${setW} title="Every week" sub="A routine keeps its place in your week" />
     <div class="stack tight"><b>${w ? 'Which days?' : 'Which day?'}</b><div class="chips">${w ? DAY.map((n, i) => html`<button class="chip" key=${n} aria-pressed=${String(rep.includes(i))} onClick=${() => setRep(rep.includes(i) ? rep.filter((x) => x !== i) : [...rep, i])}>${n}</button>`) : [...days, ...(days.includes(d) ? [] : [d])].map((x) => html`<button class="chip" key=${x} aria-pressed=${String(d === x)} onClick=${() => setD(x)}>${dayName(x)}</button>`)}</div>${!w && html`<div><label for="pd">Or a later date</label><input id="pd" class="fld" type="date" min=${dkey()} max=${addDays(dkey(), 365)} value=${d} onInput=${(e) => e.target.value && setD(e.target.value)} /></div>`}</div>
-    <div class="row"><div style="flex:1 1 8rem"><label for="pa">What time?</label><input id="pa" class="fld" type="time" value=${a} onInput=${(e) => setA(e.target.value)} /></div><div style="flex:1 1 8rem"><label for="pl">How long?</label><select id="pl" class="fld" value=${len} onChange=${(e) => setLen(+e.target.value)}>${[
+    <div class="row two"><div><label for="pa">What time?</label><input id="pa" class="fld" type="time" value=${a} onInput=${(e) => setA(e.target.value)} /></div><div><label for="pl">How long?</label><select id="pl" class="fld" value=${len} onChange=${(e) => setLen(+e.target.value)}>${[
       [60, '1 hour'],
       [90, '1.5 hours'],
       [120, '2 hours'],

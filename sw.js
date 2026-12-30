@@ -36,6 +36,7 @@ const FILES = [
   'js/pins.js',
   'js/plan.js',
   'js/play.js',
+  'js/prices.js',
   'js/seek.js',
   'js/server.js',
   'js/settings.js',

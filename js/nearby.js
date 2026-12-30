@@ -25,6 +25,7 @@ import { D, info, patch } from './store.js';
 import { me, my, G, myGroups, isDemo, say, plansMine, over, rsvp, seen, markSeen, inviteLink } from './model.js';
 import { TOPICS, KINDS, topic, search } from './topics.js';
 import { DEALS, FRESH } from './deals.js';
+import { pricesFor } from './prices.js';
 import { gps, here, rough, metres, flat, canMap } from './seek.js';
 
 const dist = (a, b) => {
@@ -106,7 +107,7 @@ async function places(t, p) {
           n: e.tags.name,
           p: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon],
           web: e.tags.website || e.tags['contact:website'],
-          open: e.tags.opening_hours,
+          fee: e.tags.fee === 'no' ? 'Free' : /\d/.test(e.tags.charge || '') ? cut(e.tags.charge, 24) : '',
           st: e.tags['addr:street'] ? `${e.tags['addr:street']} ${e.tags['addr:housenumber'] || ''}`.trim() : e.tags['addr:city'],
         }))
         .filter((x) => x.p[0] && !seenN.has(x.n) && seenN.add(x.n))
@@ -119,6 +120,17 @@ async function places(t, p) {
     }
   }
 }
+// the map's places with the prices we know, and places we know that the map forgot
+const withPrices = (l, t, p) => {
+  const known = pricesFor(t.k).map((x) => ({ x, d: dist(p, x.at) })),
+    out = l.map((o) => ({ ...o, pr: known.find(({ x }) => x.m.test(o.n) && dist(o.p, x.at) < 3000)?.x })),
+    rest = known
+      .filter(({ x, d }) => d < 45000 && !out.some((o) => o.pr === x))
+      .map(({ x, d }) => ({ n: x.n, d, mine: true, pr: x, q: x.n + (x.n.includes('WOOP') ? ' Ljubljana' : '') }));
+  return [...out, ...rest].sort((a, b) => a.d - b.d).slice(0, 16);
+};
+const Price = ({ x, plan }) =>
+  html`<${Sheet} title=${x.n}><div class="prices">${x.l.map(([a, b]) => html`<div key=${a}><span>${a}</span><b>${b}</b></div>`)}</div>${x.note && html`<p>${x.note}</p>`}<button class="go" onClick=${() => plan(x.n)}>Plan it</button><small><a href=${x.url} target="_blank" rel="noopener noreferrer">Where this is from</a>, last checked ${+x.seen.slice(8)}. ${+x.seen.slice(5, 7)}. Prices can change, so look before you go.</small><//>`;
 function Places({ t, plan }) {
   const [l, set] = useState(null),
     [st, setSt] = useState('');
@@ -133,20 +145,21 @@ function Places({ t, plan }) {
     }
     setSt('Looking around…');
     try {
-      set(await places(t, p.p));
-      setSt('');
+      set(withPrices(await places(t, p.p), t, p.p));
     } catch {
-      setSt('');
-      toast('The map is busy right now. Try again in a minute');
+      const own = withPrices([], t, p.p);
+      if (own.length) set(own);
+      toast(own.length ? 'The map is busy, so these are only the places I know' : 'The map is busy right now. Try again in a minute');
     }
+    setSt('');
   };
   if (!t.o.length || !canMap()) return null;
   if (!l)
     return html`<button class="soft withicon" disabled=${!!st} onClick=${find}><${Icon} n="pin" size=${22} /> ${st || 'Find places near me'}</button>`;
   return html`<h3>Near you</h3>${!l.length && html`<p>Nothing on the map within 40 km.</p>`}${l.map(
     (x) =>
-      html`<div class="person full placerow" key=${x.n}><${Icon} n="pin" size=${26} /><span><b>${x.n}</b><small>${[metres(x.d), x.st].filter(Boolean).join(', ')}</small></span><button class="soft mini" onClick=${() => plan(x.n)}>Plan it</button><a class="soft mini btn" target="_blank" rel="noopener noreferrer" href=${/^https?:\/\//.test(x.web || '') ? x.web : `https://www.google.com/maps/search/?api=1&query=${x.p[0]},${x.p[1]}`}>${/^https?:\/\//.test(x.web || '') ? 'Site' : 'Map'}</a></div>`,
-  )}<small>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Check if they're open before you go.</small>`;
+      html`<div class="placecard" key=${x.n + x.d}><div class="between"><span><b>${x.n}</b><small>${[x.mine ? `about ${Math.max(1, Math.round(x.d / 1000))} km` : metres(x.d), x.st].filter(Boolean).join(', ')}</small></span>${x.pr ? html`<button class="deal" aria-label=${`Prices for ${x.n}`} onClick=${() => openSheet(Price, { x: x.pr, plan })}>${x.pr.from}</button>` : x.fee ? html`<span class="deal">${x.fee}</span>` : html`<small class="noprice">No price yet</small>`}</div><div class="row"><button class="soft mini" onClick=${() => plan(x.n)}>Plan it</button>${x.pr && html`<button class="soft mini" onClick=${() => openSheet(Price, { x: x.pr, plan })}>Prices</button>`}<a class="soft mini btn" target="_blank" rel="noopener noreferrer" href=${/^https?:\/\//.test(x.web || '') ? x.web : `https://www.google.com/maps/search/?api=1&query=${x.q ? encodeURIComponent(x.q) : `${x.p[0]},${x.p[1]}`}`}>${/^https?:\/\//.test(x.web || '') ? 'Site' : 'Map'}</a></div></div>`,
+  )}<small>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Tap a price to see all of them. Check if they're open before you go.</small>`;
 }
 export function TopicSheet({ id }) {
   const g = G(id),

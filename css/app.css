@@ -278,6 +278,30 @@ button:disabled {
   font-size: max(1rem, 16px);
   font-weight: 500;
 }
+/* iPhones give date and time boxes a width of their own */
+input.fld[type='date'],
+input.fld[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  text-align: left;
+}
+input.fld::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}
+.row.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+}
+.row.two .fld {
+  height: 3.1rem;
+}
 .fld:focus {
   outline: none;
   border-color: var(--blue);
@@ -3143,15 +3167,44 @@ a.btn {
   max-height: 15rem;
   overflow-y: auto;
 }
-.placerow > .icon {
-  flex: none;
+.placecard {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem 0;
+  border-top: 2px solid var(--soft);
 }
-.placerow > span {
-  flex: 1;
+.placecard .between {
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+.placecard .between > span:first-child {
   min-width: 0;
-  text-align: left;
 }
-.placerow b,
-.placerow small {
+.placecard b,
+.placecard span > small {
   display: block;
+}
+.placecard .row > * {
+  flex: 1 1 0;
+  text-align: center;
+  justify-content: center;
+}
+.noprice {
+  flex: none;
+  padding-top: 0.2rem;
+}
+button.deal {
+  min-height: 2.75rem;
+  font-size: 1rem;
+}
+.prices > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 2px solid var(--soft);
+}
+.prices b {
+  flex: none;
+  text-align: right;
 }
