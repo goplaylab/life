@@ -2934,6 +2934,54 @@ a.btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* adding somebody, finding things */
+.searchf {
+  position: relative;
+}
+.searchf > :first-child {
+  position: absolute;
+  left: 0.9rem;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.7;
+}
+.searchf .fld {
+  padding-left: 2.9rem;
+}
+.chip.big {
+  font-size: 1.1rem;
+  min-height: 3.2rem;
+  padding: 0.5rem 1.2rem;
+}
+.bigway {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 1.1rem;
+  text-align: left;
+}
+.bigway > span {
+  display: grid;
+  line-height: 1.2;
+}
+.bigway small {
+  color: inherit;
+  font-weight: 600;
+}
+.pill.all {
+  gap: 0.35rem;
+  padding: 0.25rem 0.9rem;
+}
+.person > .em2 {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.9rem;
+  background: var(--soft);
+}
+
 /* pinned on top of a chat */
 .pinline {
   display: flex;

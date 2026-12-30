@@ -22,6 +22,7 @@ import {
   atTime,
 } from './lib.js';
 import { Icon, Avatar } from './art.js';
+import { kin, myRole, flip, fit, answers, isFamilyKin, kinLabel, KinPick } from './kin.js';
 import { D, patch, put, samplesOn } from './store.js';
 import {
   me,
@@ -33,6 +34,8 @@ import {
   isFriend,
   isDemo,
   linkOf,
+  setKin,
+  kinOk,
   plansMine,
   members,
   rsvp,
@@ -43,61 +46,20 @@ import {
   wishes,
 } from './model.js';
 
-// ---------- family and the rest: what the other person is to me
-const KIN = {
-  brother: ['Brother', 'sib'],
-  sister: ['Sister', 'sib'],
-  father: ['Father', 'par'],
-  mother: ['Mother', 'par'],
-  son: ['Son', 'kid'],
-  daughter: ['Daughter', 'kid'],
-  grandpa: ['Grandpa', 'gpar'],
-  grandma: ['Grandma', 'gpar'],
-  grandson: ['Grandson', 'gkid'],
-  granddaughter: ['Granddaughter', 'gkid'],
-  uncle: ['Uncle', 'unc'],
-  aunt: ['Aunt', 'unc'],
-  nephew: ['Nephew', 'nep'],
-  niece: ['Niece', 'nep'],
-  cousin: ['Cousin', 'cou'],
-  best: ['Best friend', 'best'],
-  class: ['Classmate', 'class'],
-  team: ['Teammate', 'team'],
-  next: ['Neighbour', 'next'],
-};
-export const KINS = Object.keys(KIN);
-const BACK = {
-    sib: 'sib',
-    par: 'kid',
-    kid: 'par',
-    gpar: 'gkid',
-    gkid: 'gpar',
-    unc: 'nep',
-    nep: 'unc',
-    cou: 'cou',
-    best: 'best',
-    class: 'class',
-    team: 'team',
-    next: 'next',
-  },
-  FAMILY = ['sib', 'par', 'kid', 'gpar', 'gkid', 'unc', 'nep', 'cou'];
-const fit = (a, b) => !!KIN[a] && !!KIN[b] && BACK[KIN[a][1]] === KIN[b][1],
-  answers = (k) => KINS.filter((x) => fit(k, x));
+// ---------- family and the rest: what the other person is to me, see kin.js
 // both have to say it. Until then it's only a question
-export const kinOf = (id) => {
+const kinCode = (id) => {
   const r = linkOf(id)?.r || {};
-  return fit(r[me()], r[id]) ? KIN[r[me()]][0] : '';
+  return fit(r[me()], r[id]) && kinOk(id, r[me()]) ? r[me()] : '';
 };
-const isFamily = (id) => !!kinOf(id) && FAMILY.includes(KIN[linkOf(id).r[me()]][1]);
-const setKin = (id, k) => {
-  patch('links', linkOf(id).id, { r: { [me()]: k } });
-  if (isDemo(id) && k) setTimeout(() => patch('links', linkOf(id).id, { r: { [id]: answers(k)[0] } }), 1200);
-};
+export const kinOf = (id) => kin(kinCode(id))?.n || '';
+export const isFamily = (id) => isFamilyKin(kinCode(id));
+const NO = (c) => 'no~' + String(c).split('.')[0];
 // somebody says who I am to them, and I haven't answered
 const kinAsks = () =>
   friendsOf()
     .map((id) => ({ id, k: linkOf(id).r?.[id], mine: linkOf(id).r?.[me()] }))
-    .filter((x) => KIN[x.k] && !fit(x.k, x.mine) && x.mine !== 'no~' + x.k);
+    .filter((x) => kinOk(x.id, x.k) && !fit(x.k, x.mine) && x.mine !== NO(x.k));
 
 // ---------- time together: evenings we were both at, and time one of us wrote down and the other agreed to
 const THERE = ['in', 'short', 'home'];
@@ -295,13 +257,13 @@ function Ranks({ l, r, title }) {
 // on a friend's profile
 export function Bond({ id }) {
   const r = rankWith(id),
-    kin = kinOf(id),
+    kn = kinOf(id),
     k0 = linkOf(id)?.r?.[me()],
-    wait = KIN[k0] && !kin,
+    wait = kin(k0) && !kn,
     l = badgesWith(id),
     n = l.filter(has).length;
   return html`<div class="card soft stack tight"><button class="plain" aria-label="All ranks" onClick=${() => openSheet(Ranks, { l: WITH, r, title: 'Ranks for two' })}><${RankHead} r=${r} sub=${r.h ? `${H(r.h)} together${isDemo(id) ? ', made up' : ''}` : 'No time together yet'} /></button><${Bar} r=${r} />${r.next && html`<small>${Hup(r.left)} more and you're ${r.next}</small>`}
-    <div class="row"><button class="go" onClick=${() => openSheet(Together, { ids: [id] })}>We were together</button><button style="background:var(--card)" onClick=${() => openSheet(Kin, { id })}>${kin || (wait ? `${KIN[k0][0]}?` : 'Who are they to you?')}</button></div>${wait && html`<small>${P(id).n} has to say yes to that.</small>`}
+    <div class="row"><button class="go" onClick=${() => openSheet(Together, { ids: [id] })}>We were together</button><button style="background:var(--card)" onClick=${() => openSheet(Kin, { id })}>${kn ? kinLabel(k0) : wait ? `${kin(k0).n}?` : 'Who are they to you?'}</button></div>${kn && myRole(k0) && html`<small>${P(id).n} is your ${kn.toLowerCase()}, you're their ${myRole(k0).n.toLowerCase()}. Only you two see this.</small>`}${wait && html`<small>${P(id).n} has to say yes to that.</small>`}
     <button class="setrow" onClick=${() => openSheet(Badges, { title: `You and ${P(id).n}`, get: () => badgesWith(id) })}><span><b>${plural(n, 'badge')} together</b><small>${
       n
         ? list(
@@ -315,21 +277,13 @@ export function Bond({ id }) {
 }
 function Kin({ id }) {
   const mine = linkOf(id)?.r?.[me()],
-    say = (k) => {
-      setKin(id, k);
+    save = (c) => {
+      setKin(id, c);
       blip('ok');
       closeSheet();
-      if (k) toast(kinOf(id) ? `${P(id).n} is your ${KIN[k][0].toLowerCase()}` : `${P(id).n} gets asked if that's true`);
-    },
-    part = (t, ks) =>
-      html`<b>${t}</b><div class="chips">${ks.map((k) => html`<button class="chip" key=${k} aria-pressed=${String(mine === k)} onClick=${() => say(k)}>${KIN[k][0]}</button>`)}</div>`;
-  return html`<${Sheet} title=${`${P(id).n} is my…`}>${part(
-    'Family',
-    KINS.filter((k) => FAMILY.includes(KIN[k][1])),
-  )}${part(
-    'Not family, but still',
-    KINS.filter((k) => !FAMILY.includes(KIN[k][1])),
-  )}${KIN[mine] && html`<button class="soft" onClick=${() => say('')}>None of these</button>`}<p><small>Only the two of you see this, and it counts when you both say so.</small></p><//>`;
+      if (c) toast(kinOf(id) ? `${P(id).n} is your ${kin(c).n.toLowerCase()}` : `${P(id).n} gets asked if that's true`);
+    };
+  return html`<${Sheet} title=${`${P(id).n} is my…`} tall><${KinPick} value=${mine} onPick=${save} skip=${!!P(id).adult !== !!my().adult} />${kin(mine) && html`<button class="soft" onClick=${() => save('')}>None of these</button>`}<p><small>Only the two of you see this, and it counts when you both say so.</small></p><//>`;
 }
 // "we were together": one writes it down, the others say if it's true
 export function Together({ ids = [] }) {
@@ -391,15 +345,18 @@ export function BondAsks() {
       }}>Yes, we were</button></div></div>`,
   )}${kinAsks().map(
     ({ id, k }) =>
-      html`<div class="card soft stack tight" key=${'k' + id}><div class="person full"><${Avatar} p=${V(id)} size=${48} /><span><b>${P(id).n} says you're their ${KIN[k][0].toLowerCase()}</b><small>What are they to you?</small></span></div><div class="row">${answers(
+      html`<div class="card soft stack tight" key=${'k' + id}><div class="person full"><${Avatar} p=${V(id)} size=${48} /><span><b>${P(id).n} says you're their ${kin(k).n.toLowerCase()}</b><small>${myRole(k) ? `And ${P(id).n} is your ${myRole(k).n.toLowerCase()}. True?` : 'What are they to you?'}</small></span></div><div class="row"><button style="background:var(--card)" onClick=${() => setKin(id, NO(k))}>Not true</button>${(flip(
         k,
+      )
+        ? [flip(k)]
+        : answers(k).map((x) => `${x}.${kin(k).k}`)
       ).map(
-        (x) =>
-          html`<button class="go" key=${x} onClick=${() => {
-            setKin(id, x);
+        (c) =>
+          html`<button class="go" key=${c} onClick=${() => {
+            setKin(id, c);
             blip('win');
-          }}>${KIN[x][0]}</button>`,
-      )}<button style="background:var(--card)" onClick=${() => setKin(id, 'no~' + k)}>Not true</button></div></div>`,
+          }}>${flip(k) ? 'Yes, true' : kin(c).n}</button>`,
+      )}</div></div>`,
   )}`;
 }
 // one line for lists: "Brother, Blood brothers"

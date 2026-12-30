@@ -55,6 +55,7 @@ import { show } from './moments.js';
 import { MyRank, hoursTogether } from './bonds.js';
 import { DealNews } from './nearby.js';
 import { openPin, pinLine } from './pins.js';
+import { kin, myRole } from './kin.js';
 
 export const VERSION = '1.0';
 const saveMe = (part) => patch('profiles', me(), part);
@@ -359,22 +360,22 @@ export function Qr({ text }) {
     d = m.map((r, y) => r.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : '')).join('')).join('');
   return html`<svg class="qr" viewBox=${`0 0 ${n} ${n}`} role="img" aria-label="QR code with the link" shape-rendering="crispEdges"><path d=${`M0 0h${n}v${n}H0z`} fill="#fff" /><path d=${d} fill="#1b1730" /></svg>`;
 }
-export function Invite() {
+export function Invite({ c = '' }) {
   const p = my(),
     text = `Join me on Life, the app that wants you to close it. My username is @${p.u}.`,
-    [mine, set] = useState(() => info.net && inviteLink()),
+    [mine, set] = useState(() => info.net && inviteLink('', c)),
     link = mine || (info.mode === 'shared' ? '' : location.href.split('#')[0]);
   useEffect(() => {
     // the owner may have changed the code since I opened the app
     info.own?.invite().then(
       (l) => {
         info.link = l;
-        set(inviteLink());
+        set(inviteLink('', c));
       },
       () => {},
     );
   }, []);
-  return html`<${Sheet} title="Invite friends">${
+  return html`<${Sheet} title=${c ? `Invite your ${kin(c).n.toLowerCase()}` : 'Invite friends'}>${c && html`<div class="card soft person full"><span class="pine">${kin(c).e}</span><span><b>Only for your ${kin(c).n.toLowerCase()}</b><small>Whoever opens it is your ${kin(c).n.toLowerCase()}, and you're their ${myRole(c).n.toLowerCase()}</small></span></div>`}${
     info.fire
       ? html`<p>Sitting next to each other? They scan this with their camera and you're friends right away. Or send them the link.</p><${Qr} text=${link} />`
       : info.own
@@ -392,7 +393,7 @@ export function Invite() {
             )}</ul><claude-share hidden><button class="go wide">Open sharing</button></claude-share><p><small>Up to 50 people. Editors could also change the app itself, so invite people you trust.</small></p>`
           : html`<p>Send them the link. They make their own profile on their phone. Chat and photos between phones need the shared version of the app.</p>`
   }
-    <div class="card soft stack tight"><p style="overflow-wrap:anywhere">${text}${info.net ? ' ' + link : ''}</p><button class="go" onClick=${() => copyText(`${text} ${link}`.trim(), 'Invite copied')}>Copy the ${info.net ? 'invite' : 'text'}</button>${info.fire && html`<small>Whoever opens it becomes your friend, so only give it to people you know. It works for about a week.</small>`}${info.own && html`<small>The code in the link opens the door, so only give it to friends.</small>`}</div><button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" size=${22} /> Add someone by username</button><//>`;
+    <div class="card soft stack tight"><p style="overflow-wrap:anywhere">${text}${info.net ? ' ' + link : ''}</p><button class="go" onClick=${() => copyText(`${text} ${link}`.trim(), 'Invite copied')}>Copy the ${info.net ? 'invite' : 'text'}</button>${link && navigator.share && html`<button style="background:var(--card)" onClick=${() => navigator.share({ text, url: link }).catch(() => {})}>Send it</button>`}${info.fire && html`<small>Whoever opens it becomes your friend, so only give it to people you know. It works for about a week.</small>`}${info.own && html`<small>The code in the link opens the door, so only give it to friends.</small>`}</div>${!c && html`<button class="soft withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" size=${22} /> Add dad, a coach, a classmate…</button>`}<//>`;
 }
 
 // ---------- the bell

@@ -59,8 +59,8 @@ export async function ownServer(onDown) {
   keep(KEY, '1');
   const me = { id: hi.me, owner: hi.owner };
   // an invite: the code that opens the door, and who handed it out, with a key that makes us friends right away
-  const inv = /^#join-([a-z0-9]+)(?:-([a-z][a-z0-9_.]{2,15})-([a-z0-9]{10})(?:-([a-z0-9]{12}))?)?$/i.exec(location.hash);
-  if (inv?.[2]) keep('life-by', JSON.stringify({ u: inv[2], k: inv[3], ...(inv[4] && { g: inv[4] }) }));
+  const inv = /^#join-([a-z0-9]+)(?:-([a-z][a-z0-9_.]{2,15})-([a-z0-9]{10})(?:-([a-z0-9]{12}))?)?(?:~([a-z0-9]+\.[a-z0-9]+))?$/i.exec(location.hash);
+  if (inv?.[2]) keep('life-by', JSON.stringify({ u: inv[2], k: inv[3], ...(inv[4] && { g: inv[4] }), ...(inv[5] && { r: inv[5] }) }));
   if (me.id && inv) history.replaceState(null, '', location.pathname); // already in
 
   // ---------- live queries: one open line for all of them.

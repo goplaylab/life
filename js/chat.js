@@ -90,6 +90,16 @@ export function Chat() {
   }
   return html`<${Room} key=${g.id} g=${g} gs=${gs} />`;
 }
+// every chat with the last thing somebody said, the newest on top
+export function AllChats() {
+  const l = myGroups()
+    .map((g) => ({ g, m: msgs(g.id).at(-1) }))
+    .sort((a, b) => (b.m?.at || b.g.at) - (a.m?.at || a.g.at));
+  return html`<${Sheet} title="All chats" tall><button class="go withicon" onClick=${() => {
+    closeSheet();
+    openSheet(NewGroup);
+  }}><${Icon} n="plus" size=${22} /> New group</button><div>${l.map(({ g, m }) => html`<button class="person" key=${g.id} onClick=${() => openChat(g.id)}><${Faces} ps=${others(g).map(V)} size=${40} max=${2} /><span><b>${topic(g.n) ? topic(g.n).e + ' ' : ''}${groupName(g)}</b><small>${m ? cut(`${m.b ? 'Buddy' : nameOf(m.u)}: ${m.t || 'Photo'}`, 44) : 'Nothing yet'}</small></span>${unread(g.id) ? html`<i class="un" title="New messages"></i>` : ''}</button>`)}</div><//>`;
+}
 function Room({ g, gs }) {
   const l = msgs(g.id),
     n = l.length,
@@ -107,7 +117,7 @@ function Room({ g, gs }) {
   }, [g.id, n]);
   const pills = gs.some((x) => x.id === g.id) ? gs : [g, ...gs];
   return html`<div class="chat"><div class="chathead">
-    <div class="pills" role="group" aria-label="Your groups">${pills.map(
+    <div class="pills" role="group" aria-label="Your groups">${gs.length > 1 && html`<button class="pill all" aria-label="All chats" onClick=${() => openSheet(AllChats)}><${Icon} n="list" size=${20} />All</button>`}${pills.map(
       (x) =>
         html`<button class="pill" key=${x.id} aria-pressed=${String(x.id === g.id)} onClick=${() => {
           ui.sub.chat = x.id;

@@ -84,6 +84,8 @@ Plain JavaScript modules, [Preact](https://preactjs.com) and [htm](https://githu
 | `js/intro.js` | The first steps and the tour |
 | `js/chat.js`, `js/buddy.js` | Chat, check-in, Buddy |
 | `js/plan.js` | The week, routines, answers |
+| `js/kin.js`, `js/bonds.js` | Who people are to each other (123 relations, each with its other half), ranks and badges |
+| `js/find.js` | The search on top: every screen, friend and chat |
 | `js/pins.js` | What's pinned on top of a chat: shared orders, votes, who brings what, countdowns, notes |
 | `js/moments.js`, `js/media.js` | Photos, stories, videos, memories |
 | `js/friends.js` | Friends, matching, free now, small world |

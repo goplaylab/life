@@ -73,7 +73,7 @@ const SHAPE = {
       at: time(v.at),
       ...(v.okAt && { okAt: time(v.okAt) }),
       ...(v.k && { k: str(v.k, 24) }),
-      ...(v.r && { r: map(v.r, 2, (x) => str(x, 16)) }), // brother, father, teammate ...
+      ...(v.r && { r: map(v.r, 2, (x) => (/^[a-z0-9.~]{0,40}$/.test(x) ? x : null)) }), // brother, father, teammate ...
     };
   },
   groups(v) {

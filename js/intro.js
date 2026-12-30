@@ -4,6 +4,7 @@ import { Icon, Face, Avatar, Head, HEAD, HAIR, EYES, MOUTH, TOPS, INTRO, Crew, L
 import { D, info, put, patch, upload, dropMedia, nameRule, nameFree, claimName, freeName, fallBack, loadSamples } from './store.js';
 import { ASK, TYPES, typeOf, match } from './data.js';
 import { my, me, P, addContact, makePlan, openGroups, isDemo, byName, askFriend } from './model.js';
+import { kin, flip } from './kin.js';
 import { openImage, Cropper } from './media.js';
 
 const KEY = 'life-intro';
@@ -100,7 +101,7 @@ function ToHome() {
     b = info.fire.by();
   return done
     ? html`<p class="center" role="status"><b>Copied.</b> Now open Life from your Home Screen, then tap Friends, Add friends and Paste invite link.</p>`
-    : html`<button class="soft" onClick=${async () => set(await copyText(`${info.fire.link}-${b.u}-${b.k}${b.g ? '-' + b.g : ''}`, 'Invite copied'))}>Life is on my Home Screen</button>`;
+    : html`<button class="soft" onClick=${async () => set(await copyText(`${info.fire.link}-${b.u}-${b.k}${b.g ? '-' + b.g : ''}${b.r ? '~' + b.r : ''}`, 'Invite copied'))}>Life is on my Home Screen</button>`;
 }
 
 // ---------- the flow
@@ -221,7 +222,7 @@ export function Intro({ redo }) {
       await info.fire?.find([inv]);
       const id = byName(inv);
       id
-        ? askFriend(id, ['Life invite', ...(by?.u === inv && by.g ? ['g:' + by.g] : [])], by?.u === inv ? by.k : '')
+        ? askFriend(id, ['Life invite', ...(by?.u === inv && by.g ? ['g:' + by.g] : [])], by?.u === inv ? by.k : '', by?.u === inv ? flip(by.r) : '')
         : addContact(inv, ['Life invite']);
     }
     try {
@@ -353,6 +354,7 @@ export function Intro({ redo }) {
           html`<button class="setrow" role="switch" aria-checked=${String(v)} onClick=${() => up({ [k]: !v })}><span><b>${t}</b><small>${sub}</small></span><i class="sw"></i></button>`,
       )}</div>
       <div class="stack tight"><b>Who can send friend requests?</b><div class="seg">${[...(d.adult ? [['all', 'Everyone']] : []), ['fof', 'Friends of friends'], ['none', 'Nobody']].map(([v, t]) => html`<button aria-pressed=${String((d.req || (d.adult ? 'all' : 'fof')) === v)} onClick=${() => up({ req: v })}>${t}</button>`)}</div></div>
+      ${kin(info.net?.by()?.r) && info.net.by().u === inv && html`<div class="card soft person full"><span class="pine">${kin(info.net.by().r).e}</span><span><b>You're @${inv}'s ${kin(info.net.by().r).n.toLowerCase()}</b><small>That's what the link says. You can change it later.</small></span></div>`}
       ${crowd && html`<div><label for="inv" class="lead">Did a friend invite you? Type their username or paste their link</label><input id="inv" class="fld" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="You can leave this empty" value=${inv} onInput=${(e) => up({ inv: info.net?.take?.(e.target.value)?.u || uname(e.target.value) })} />${inv && html`<p role="status" class=${byName(inv) ? 'ok withicon' : ''} style="margin-top:.4rem">${byName(inv) ? html`<${Icon} n="check" size=${20} /> I tell @${inv} that you're here` : 'Nobody with that username yet'}</p>`}</div>`}
       <p class="lead"><b>One promise:</b> meet new people in a public place, bring a friend the first time, and never share your address.</p>`;
   };
@@ -451,10 +453,10 @@ function moveOld() {
 
 // ---------- the short tour after the intro
 export const TOUR = [
-  ['chat', 'Chat', 'Your groups live here. Buddy asks 5 quick questions a day and turns the answers into a plan.'],
+  ['chat', 'Chat', 'Your groups live here. Tap All to see every chat, and the pin to put a vote or a shared order on top.'],
   ['plan', 'Plan', 'Your week, your routines, help when three groups want the same Friday, and a list of things to do together this year.'],
   ['moments', 'Moments', 'Photos, stories and videos from real life. Friends only, and it has an end. Tap the camera again to add one.'],
-  ['friends', 'Friends', 'Meet people who fit you, see who is free now, and dig through your small world.'],
+  ['friends', 'Friends', "Add your people here and say who they are to you: dad, coach, best friend. Can't find something? Tap the search on top."],
   ['play', 'Play', 'City games and party games for when everyone is there.'],
 ];
 export function Coach() {

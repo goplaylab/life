@@ -49,6 +49,7 @@ import {
   decline,
   unfriend,
   askFriend,
+  kinOk,
   byName,
   contacts,
   addContact,
@@ -78,7 +79,9 @@ import {
 import { canSeek, findMe, known, howFar, Around } from './seek.js';
 import { INTS, TYPES, match } from './data.js';
 import { canShow, FriendsMap, sharing } from './map.js';
-import { Bond, BondAsks, bondLine } from './bonds.js';
+import { Bond, BondAsks, bondLine, isFamily } from './bonds.js';
+import { kin, myRole, KinPick } from './kin.js';
+import { Invite } from './settings.js';
 import { TypeBadge } from './intro.js';
 import { openChat, NewGroup } from './chat.js';
 
@@ -92,6 +95,11 @@ export function Friends() {
   const V0 = { map: canShow() ? FriendsMap : Home, meet: Meet, free: Free, web: Web, boxes: Boxes }[ui.sub.friends] || Home;
   return html`<${V0} />`;
 }
+// "They say you're their father", on a request
+const saysKin = (r) => {
+  const c = r.r?.[r.from];
+  return kinOk(r.from, c) ? `Says you're their ${kin(c).n.toLowerCase()}${myRole(c) ? `, and they're your ${myRole(c).n.toLowerCase()}` : ''}` : '';
+};
 function Home() {
   const req = requestsIn(),
     fs = friendsOf(),
@@ -99,22 +107,25 @@ function Home() {
     con = contacts(),
     [q, setQ] = useState(''),
     hit = fs.filter((id) => (P(id).n + P(id).u).toLowerCase().includes(q.toLowerCase())),
+    fams = hit.filter(isFamily),
+    rest = hit.filter((id) => !isFamily(id)),
     free = freeNow().filter((x) => x.u !== me()).length;
   return html`<div class="stack">
-    ${req.map((r) => html`<div class="card redcard" key=${r.id}><button class="person" onClick=${() => openPerson(r.from)}><${Avatar} p=${V(r.from)} size=${52} /><span><b>${isDemo(r.from) ? P(r.from).n : '@' + P(r.from).u} wants to be friends</b><small>${r.s.length ? `How you met: ${r.s.join(', ')}` : 'No story yet'}</small></span></button><div class="row"><button style="background:var(--card);color:var(--ink)" onClick=${() => decline(r.id)}>Not now</button><button class="go" onClick=${() => accept(r.id)}>Yes, that's true</button></div></div>`)}
+    ${req.map((r) => html`<div class="card redcard" key=${r.id}><button class="person" onClick=${() => openPerson(r.from)}><${Avatar} p=${V(r.from)} size=${52} /><span><b>${isDemo(r.from) ? P(r.from).n : '@' + P(r.from).u} wants to be friends</b><small>${saysKin(r) || (r.s.length ? `How you met: ${r.s.join(', ')}` : 'No story yet')}</small></span></button><div class="row"><button style="background:var(--card);color:var(--ink)" onClick=${() => decline(r.id)}>Not now</button><button class="go" onClick=${() => accept(r.id)}>Yes, that's true</button></div></div>`)}
     <${BondAsks} />
-    ${quietWho().map((r) => html`<div class="card soft stack tight" key=${r.id}><div class="person full"><${Avatar} p=${{ av: P(r.from).av }} size=${52} /><span><b>@${P(r.from).u} asks to be friends</b><small>None of your friends know them yet</small></span></div><p>Do you know them in real life? If you're not sure, ask them face to face first.</p><div class="row"><button style="background:var(--card)" onClick=${() => decline(r.id)}>I don't know them</button><button class="go" onClick=${() => accept(r.id)}>Yes, I know them</button></div></div>`)}
+    ${quietWho().map((r) => html`<div class="card soft stack tight" key=${r.id}><div class="person full"><${Avatar} p=${{ av: P(r.from).av }} size=${52} /><span><b>@${P(r.from).u} asks to be friends</b><small>${saysKin(r) || 'None of your friends know them yet'}</small></span></div><p>Do you know them in real life? If you're not sure, ask them face to face first.</p><div class="row"><button style="background:var(--card)" onClick=${() => decline(r.id)}>I don't know them</button><button class="go" onClick=${() => accept(r.id)}>Yes, I know them</button></div></div>`)}
     ${quietIn() > quietWho().length && html`<div class="card soft stack tight"><h2>Somebody asked to be friends</h2><p>None of your friends know them, so I keep it quiet. If you know who it is, add their username and you're friends right away.</p></div>`}
     ${samplesOn() && fs.some((id) => !isDemo(id)) && !pref('both') && html`<div class="card soft stack tight"><h2>Your real friends are here</h2><p>Hide the sample ones? You can bring them back in Settings.</p><div class="row"><button style="background:var(--card)" onClick=${() => setPref('both', true)}>Keep both</button><button class="go" onClick=${() => setPref('samples', false)}>Hide samples</button></div></div>`}
-    <div class="tiles"><${Tile} k="meet" title="Meet people" sub="Picked by your answers" onClick=${() => go('friends', 'meet')} /><${Tile} k="free" title="Free now" sub=${free ? `${plural(free, 'friend')} up for it` : 'Who is up for it?'} badge=${free || null} onClick=${() => go('friends', 'free')} /><${Tile} k="web" title="My web" sub="How you met everyone" onClick=${() => go('friends', 'web')} /><${Tile} k="small" title="Small world" sub="Who knows who?" onClick=${() => go('friends', 'boxes')} /></div>
-    ${canShow() && html`<button class="card person full" style="background:var(--card);padding:.75rem 1rem" onClick=${() => go('friends', 'map')}><span class="em"><${Icon} n="pin" size=${34} /></span><span><b>Friends map</b><small>${sharing() ? `You're on it till ${clock(sharing())}` : 'Only if you both want to'}</small></span><${Icon} n="next" size=${20} /></button>`}
-    <button class="go withicon wide" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" /> Add friends</button>
-    <div class="card"><div class="between"><h2>${plural(fs.length, 'friend')}</h2>${fs.length > 1 && html`<button class="soft mini" onClick=${() => openSheet(NewGroup)}>New group</button>`}</div>
+    <div class="row"><button class="go withicon" onClick=${() => openSheet(AddFriends)}><${Icon} n="add" size=${22} /> Add friends</button><button class="soft withicon" onClick=${() => openSheet(NewGroup)}><${Icon} n="friends" size=${22} /> New group</button></div>
+    <div class="card"><h2>${plural(fs.length, 'friend')}</h2>
       ${fs.length > 7 && html`<input class="fld" id="fq" type="search" aria-label="Find a friend" placeholder="Find a friend" value=${q} onInput=${(e) => setQ(e.target.value)} style="margin:.6rem 0" />`}
-      ${hit.map((id) => html`<button class="person" key=${id} onClick=${() => openPerson(id)}><${Avatar} p=${V(id)} size=${48} /><span><b>${P(id).n}${P(id).demo ? html` <span class="tag">sample</span>` : ''}</b><small>${bondLine(id) || `@${P(id).u}. ${linkOf(id).s.join(', ') || 'Friends'}`}</small></span><${Icon} n="next" size=${20} /></button>`)}
+      ${fams.length > 0 && html`<h3>Family</h3>`}${fams.map((id) => html`<button class="person" key=${id} onClick=${() => openPerson(id)}><${Avatar} p=${V(id)} size=${48} /><span><b>${P(id).n}${P(id).demo ? html` <span class="tag">sample</span>` : ''}</b><small>${bondLine(id) || `@${P(id).u}. ${linkOf(id).s.join(', ') || 'Friends'}`}</small></span><${Icon} n="next" size=${20} /></button>`)}${fams.length > 0 && rest.length > 0 && html`<h3>Friends</h3>`}${rest.map((id) => html`<button class="person" key=${id} onClick=${() => openPerson(id)}><${Avatar} p=${V(id)} size=${48} /><span><b>${P(id).n}${P(id).demo ? html` <span class="tag">sample</span>` : ''}</b><small>${bondLine(id) || `@${P(id).u}. ${linkOf(id).s.join(', ') || 'Friends'}`}</small></span><${Icon} n="next" size=${20} /></button>`)}
       ${!fs.length && html`<p>Nobody yet. Add someone by username, or look at who fits you in Meet people.</p>`}
       ${out.map((r) => html`<div class="person" key=${r.id}><${Avatar} p=${V(r.to)} size=${48} dim=${true} /><span><b>@${P(r.to).u}</b><small>${needsBack(r.to) ? `Tell them to add @${my().u} too` : 'Waiting for a yes'}</small></span><button class="soft mini" onClick=${() => decline(r.id)}>Undo</button></div>`)}
-      ${con.map((c) => html`<div class="person" key=${c.u}><${Avatar} p=${{ av: { c: 8, e: 'dot', m: 'flat', t: 'none' } }} size=${48} dim=${true} /><span><b>@${c.u}</b><small>Not on Life yet</small></span><button class="soft mini" onClick=${() => copyText(inviteText([], c.s[0] || 'life'), 'Invite copied')}>Invite</button><button class="ico" aria-label=${`Remove ${c.u}`} onClick=${() => dropContact(c.u)}><${Icon} n="close" size=${20} /></button></div>`)}</div></div>`;
+      ${con.map((c) => html`<div class="person" key=${c.u}><${Avatar} p=${{ av: { c: 8, e: 'dot', m: 'flat', t: 'none' } }} size=${48} dim=${true} /><span><b>@${c.u}</b><small>Not on Life yet</small></span><button class="soft mini" onClick=${() => copyText(inviteText([], c.s[0] || 'life'), 'Invite copied')}>Invite</button><button class="ico" aria-label=${`Remove ${c.u}`} onClick=${() => dropContact(c.u)}><${Icon} n="close" size=${20} /></button></div>`)}</div>
+    <h2>More with friends</h2>
+    <div class="tiles"><${Tile} k="meet" title="Meet people" sub="Picked by your answers" onClick=${() => go('friends', 'meet')} /><${Tile} k="free" title="Free now" sub=${free ? `${plural(free, 'friend')} up for it` : 'Who is up for it?'} badge=${free || null} onClick=${() => go('friends', 'free')} /><${Tile} k="web" title="My web" sub="How you met everyone" onClick=${() => go('friends', 'web')} /><${Tile} k="small" title="Small world" sub="Who knows who?" onClick=${() => go('friends', 'boxes')} /></div>
+    ${canShow() && html`<button class="card person full" style="background:var(--card);padding:.75rem 1rem" onClick=${() => go('friends', 'map')}><span class="em"><${Icon} n="pin" size=${34} /></span><span><b>Friends map</b><small>${sharing() ? `You're on it till ${clock(sharing())}` : 'Only if you both want to'}</small></span><${Icon} n="next" size=${20} /></button>`}</div>`;
 }
 
 // An invite link that opened somewhere else, like in Safari next to the Life on the Home Screen, works here too
@@ -155,7 +166,24 @@ function PasteInvite() {
 }
 
 // ---------- add by username, with the story of how you met. One story can go to a whole group
+// first who it is, then how to reach them
 export function AddFriends({ story = '', who = '' }) {
+  const [step, setStep] = useState(story || who ? 'name' : 'who'),
+    [c, setC] = useState('');
+  const next = (x) => {
+    setC(x);
+    setStep(info.net ? 'how' : 'name');
+  };
+  if (step === 'name')
+    return html`<${ByName} story=${story} who=${who} c=${c} back=${story || who ? null : () => setStep(info.net ? 'how' : 'who')} />`;
+  if (step === 'how')
+    return html`<${Sheet} title=${c ? `Add your ${kin(c).n.toLowerCase()}` : 'Add a friend'}>${c && html`<div class="card soft person full"><span class="pine">${kin(c).e}</span><span><b>They're your ${kin(c).n.toLowerCase()}, you're their ${myRole(c).n.toLowerCase()}</b><small>You both get your role when they join</small></span></div>`}
+      <button class="go bigway" onClick=${() => openSheet(Invite, { c })}><${Icon} n="share" size=${28} /><span><b>Show a code or send a link</b><small>They don't need Life yet. Friends right away</small></span></button>
+      <button class="soft bigway" onClick=${() => setStep('name')}><${Icon} n="friends" size=${28} /><span><b>Type their username</b><small>If they already have Life</small></span></button>
+      <button class="soft mini" onClick=${() => setStep('who')}>Back</button><//>`;
+  return html`<${Sheet} title="Who do you want to add?" tall>${info.net?.take && html`<${PasteInvite} />`}<button class="go withicon" onClick=${() => next('')}><${Icon} n="add" size=${22} /> Just a friend</button><b>Or say who they are to you</b><${KinPick} value=${c} onPick=${next} /><//>`;
+}
+function ByName({ story, who, c, back }) {
   const [s, setS] = useState(story),
     [w, setW] = useState(who),
     [grp, setGrp] = useState(true),
@@ -169,10 +197,11 @@ export function AddFriends({ story = '', who = '' }) {
           .filter(Boolean),
       ),
     ],
+    one = names.length < 2, // a relation is for one person
     bad = names.find((n) => nameRule(n)),
     known = [...stories().keys()].filter((x) => x !== 'Friends').slice(0, 8);
   const send = async () => {
-    const st0 = s.trim(),
+    const st0 = s.trim() || (c ? kin(c).n : ''),
       r = [];
     if (info.fire) {
       setBusy(true);
@@ -185,7 +214,7 @@ export function AddFriends({ story = '', who = '' }) {
         continue;
       }
       const id = byName(u);
-      if (id) r.push([u, await askFriend(id, [st0]), id]);
+      if (id) r.push([u, await askFriend(id, [st0], '', one ? c : ''), id]);
       else {
         addContact(u, [st0]);
         r.push([u, 'new']);
@@ -208,10 +237,10 @@ export function AddFriends({ story = '', who = '' }) {
   if (res)
     return html`<${Sheet} title="Done"><div>${res.map(([u, k]) => html`<div class="person"><${Avatar} p=${byName(u) ? V(byName(u)) : { av: { c: 8, e: 'dot', m: 'flat', t: 'none' } }} size=${44} /><span><b>@${u}</b><small>${WORD[k]}</small></span></div>`)}</div>
     ${fresh.length > 0 && html`<div class="card soft stack tight"><h2>Bring them in</h2><p>${inviteText(fresh, s.trim())}</p><button class="go" onClick=${() => copyText(inviteText(fresh, s.trim()), 'Invite copied')}>Copy the invite</button></div>`}<button class="soft" onClick=${closeSheet}>Close</button><//>`;
-  return html`<${Sheet} title="Add friends">${info.net?.take && html`<${PasteInvite} />`}<div><label for="astory">How did you meet?</label><input id="astory" class="fld" maxlength="40" placeholder="Ski trip 2027" value=${s} onInput=${(e) => setS(e.target.value)} />${known.length > 0 && html`<div class="chips" style="margin-top:.5rem">${known.map((k) => html`<button class="chip" key=${k} onClick=${() => setS(k)}>${k}</button>`)}</div>`}</div>
-    <div><label for="awho">Usernames. For a whole group, use commas</label><input id="awho" class="fld" maxlength="300" placeholder="ana_07, tim.k, jure99" autocapitalize="none" spellcheck="false" autocomplete="off" value=${w} onInput=${(e) => setW(e.target.value)} />${bad && html`<p class="bad" role="status">@${bad}: ${nameRule(bad)}</p>`}</div>
-    ${names.length > 1 && html`<button class="setrow" role="switch" aria-checked=${String(grp)} onClick=${() => setGrp(!grp)}><span><b>Make a group chat too</b><small>Called "${s.trim() || 'how you met'}"</small></span><i class="sw"></i></button>`}
-    <button class="go" disabled=${busy || !s.trim() || !names.length || !!bad} onClick=${send}>${busy ? 'Looking…' : names.length > 1 ? `Send ${names.length} requests` : 'Send request'}</button><p><small>They see your username and the story, and have to say yes.</small></p><//>`;
+  return html`<${Sheet} title=${c ? `Add your ${kin(c).n.toLowerCase()}` : 'Add by username'}>${c && html`<div class="card soft person full"><span class="pine">${kin(c).e}</span><span><b>They're your ${kin(c).n.toLowerCase()}, you're their ${myRole(c).n.toLowerCase()}</b><small>It counts when they say yes</small></span></div>`}${!c && html`<div><label for="astory">How did you meet?</label><input id="astory" class="fld" maxlength="40" placeholder="Ski trip 2027" value=${s} onInput=${(e) => setS(e.target.value)} />${known.length > 0 && html`<div class="chips" style="margin-top:.5rem">${known.map((k) => html`<button class="chip" key=${k} onClick=${() => setS(k)}>${k}</button>`)}</div>`}</div>`}
+    <div><label for="awho">${c ? 'Their username' : 'Usernames. For a whole group, use commas'}</label><input id="awho" class="fld" maxlength="300" placeholder="ana_07, tim.k, jure99" autocapitalize="none" spellcheck="false" autocomplete="off" value=${w} onInput=${(e) => setW(e.target.value)} />${bad && html`<p class="bad" role="status">@${bad}: ${nameRule(bad)}</p>`}</div>
+    ${names.length > 1 && !c && html`<button class="setrow" role="switch" aria-checked=${String(grp)} onClick=${() => setGrp(!grp)}><span><b>Make a group chat too</b><small>Called "${s.trim() || 'how you met'}"</small></span><i class="sw"></i></button>`}
+    <button class="go" disabled=${busy || !(s.trim() || c) || !names.length || !!bad || (c && !one)} onClick=${send}>${busy ? 'Looking…' : names.length > 1 ? `Send ${names.length} requests` : 'Send request'}</button>${back && html`<button class="soft mini" onClick=${back}>Back</button>`}<p><small>They see your username and ${c ? 'who you say they are' : 'the story'}, and have to say yes.</small></p><//>`;
 }
 
 // ---------- someone's profile

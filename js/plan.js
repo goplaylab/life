@@ -85,10 +85,11 @@ export function Plan() {
     (p) => !p.rep && over(p) && atTime(p.d, p.b) > Date.now() - 3 * 864e5 && ['in', 'short'].includes(rsvp(p.id, me())) && !g[p.id]?.r,
   )[0];
   return html`<div class="stack">
+    <div class="row"><button class="go withicon" onClick=${() => openSheet(NewPlan)}><${Icon} n="plan" size=${22} /> New plan</button><button class="soft withicon" onClick=${() => openSheet(NewPlan, { weekly: true })}><${Icon} n="repeat" size=${22} /> New routine</button></div>
     ${late && html`<${Rate} p=${late} />`}
     ${c && html`<${Clash} c=${c} />`}
     ${one && !(c && who === me()) && html`<button class=${cx('card', who === me() && 'redcard')} style="display:block;text-align:left" onClick=${() => openPlan(one.id)}><h2>${who === me() ? 'Only you are missing' : `Only ${nameOf(who)} is missing`}</h2><p>${one.t}, ${dayName(one.d).replace(/^To/, 'to')} at ${hm(one.a)}</p><${Table} p=${one} /></button>`}
-    <div class="card"><div class="between"><h2>My week</h2><button class="soft mini withicon" onClick=${() => openSheet(NewPlan)}><${Icon} n="plus" size=${20} /> Plan</button></div>
+    <div class="card"><h2>My week</h2>
       ${days.map((d, i) => {
         const l = ps.filter((p) => onDay(p, d)).map((p) => ({ p, a: p.a, k: 'plan' })),
           m = i
@@ -99,7 +100,6 @@ export function Plan() {
         const all = [...l, ...m].sort((x, y) => x.a - y.a);
         return html`<div class="day" key=${d}><b>${i ? DAY[dow(d)] : 'Today'}<small>${+d.slice(8)}.${+d.slice(5, 7)}.</small></b><div class="items">${all.map((e) => (e.k === 'mission' ? html`<button class="ev mis" key=${e.x.id} onClick=${() => openSheet(Today, { id: e.x.id })}><time>${hm(e.a)}</time><span>${e.plan.t}</span><${Faces} ps=${others(e.x).map(V)} size=${24} max=${3} /></button>` : html`<${Ev} key=${e.p.id} p=${e.p} />`))}${!all.length && html`<span class="free0">Free</span>`}</div></div>`;
       })}</div>
-    <div class="row"><button class="soft withicon" onClick=${() => openSheet(NewPlan)}><${Icon} n="plan" size=${22} /> New plan</button><button class="soft withicon" onClick=${() => openSheet(NewPlan, { weekly: true })}><${Icon} n="repeat" size=${22} /> New routine</button></div>
     <${Year} />
     ${
       rated.length > 0

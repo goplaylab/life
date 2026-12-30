@@ -14,6 +14,8 @@ import {
   contacts,
   withKey,
   joiners,
+  kinKeys,
+  kinIn,
   letIn,
   accept,
   askFriend,
@@ -22,6 +24,8 @@ import {
   openGroups,
   storyRings,
 } from './model.js';
+import { flip } from './kin.js';
+import { Find } from './find.js';
 import { Intro, Coach, Gate } from './intro.js';
 import { Chat } from './chat.js';
 import { Plan } from './plan.js';
@@ -83,6 +87,10 @@ function App() {
   useEffect(() => {
     if (joined) letIn();
   }, [joined]); // with the link to one of my groups
+  const kins = my()?.u && info.net ? kinKeys() : '';
+  useEffect(() => {
+    if (kins) kinIn();
+  }, [kins]); // with a link I made for my father, my coach ...
   const hunt = my()?.u && !ui.booting && info.net ? running() : '';
   useEffect(() => {
     if (!hunt) return;
@@ -104,7 +112,7 @@ function App() {
   useEffect(() => {
     if (!host) return;
     // the paste field in friends.js waits for what comes out of this
-    ui.asked = host !== info.uid && (by.g || !isFriend(host)) ? askFriend(host, by.g ? ['g:' + by.g] : [], by.k) : 'story';
+    ui.asked = host !== info.uid && (by.g || by.r || !isFriend(host)) ? askFriend(host, by.g ? ['g:' + by.g] : [], by.k, flip(by.r)) : 'story';
     info.net.met();
   }, [host]); // I scanned a friend's code
   if (info.gate || (ui.back && !my()?.u)) return html`<${Gate} /><${Toasts} />`;
@@ -129,7 +137,7 @@ function App() {
     };
   const title = t === 'me' ? (sub ? SUB[sub] : 'Me') : t === 'play' ? playTitle() : (deep && SUB[sub]) || TABS.find((x) => x[0] === t)[1];
   return html`<div class="app">
-    <header class="top">${(deep || t === 'me') && html`<button class="ico" aria-label="Back" style="margin-left:-.6rem" onClick=${() => (deep ? back() : go('chat'))}><${Icon} n="back" /></button>`}<h1>${title}</h1>${t === 'me' && !sub ? html`<button class="ico" aria-label="Settings" onClick=${() => go('me', 'settings')}><${Icon} n="gear" /></button>` : ''}<button class="ico" aria-label=${n ? `What's new, ${n} unread` : "What's new"} onClick=${() => openSheet(Activity)}><${Icon} n="bell" />${n > 0 && html`<span class="dot">${n > 9 ? '9+' : n}</span>`}</button><button class="meb" aria-label="My profile" onClick=${() => go('me', null)}><${Avatar} p=${my()} size=${42} /></button></header>
+    <header class="top">${(deep || t === 'me') && html`<button class="ico" aria-label="Back" style="margin-left:-.6rem" onClick=${() => (deep ? back() : go('chat'))}><${Icon} n="back" /></button>`}<h1>${title}</h1>${t === 'me' && !sub ? html`<button class="ico" aria-label="Settings" onClick=${() => go('me', 'settings')}><${Icon} n="gear" /></button>` : ''}<button class="ico" aria-label="Find anything" onClick=${() => openSheet(Find)}><${Icon} n="search" /></button><button class="ico" aria-label=${n ? `What's new, ${n} unread` : "What's new"} onClick=${() => openSheet(Activity)}><${Icon} n="bell" />${n > 0 && html`<span class="dot">${n > 9 ? '9+' : n}</span>`}</button><button class="meb" aria-label="My profile" onClick=${() => go('me', null)}><${Avatar} p=${my()} size=${42} /></button></header>
     <main id="main" tabindex="-1" key=${t + (deep ? sub : '')}>${(info.slow || info.lost) && html`<p class="card" role="status" style="margin-bottom:.6rem;padding:.6rem 1rem">${info.lost ? 'Life lost its connection. Reload to try again.' : 'Still connecting. What you see may be a little old.'}</p>`}<${Safe}><${Screen} /><//></main>
     <nav aria-label="Main" class=${ui.coach >= 0 ? 'lift' : ''}>${TABS.map(([k, name, icon]) => html`<button key=${k} data-t=${k} class=${k === 'moments' ? 'mid' : ''} aria-current=${t === k ? 'page' : null} onClick=${() => (k === 'moments' && t === k ? openSheet(Add, {}) : go(k, k === 'chat' ? undefined : null))}><span><${Icon} n=${icon} size=${k === 'moments' ? 30 : 26} /></span>${name}${badge[k] ? html`<span class="dot" aria-label="new">${badge[k] === '•' ? '' : badge[k]}</span>` : ''}</button>`)}</nav></div>
     ${ui.sheets.map((s) => html`<${Safe} key=${s.id} sheet=${true}><${s.view} ...${s.props} /><//>`)}${ui.view && html`<${Safe} sheet=${true}><${Viewer} /><//>`}${ui.coach >= 0 && html`<${Coach} />`}${tooLong() && ui.coach < 0 && html`<${Pause} />`}<${Toasts} />`;

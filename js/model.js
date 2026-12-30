@@ -1,5 +1,6 @@
 // What the data means: friends, groups, crowns, missions, the week planner, matching, activity.
 import { bump, rid, toast, blip, dkey, addDays, dow, daysBetween, atTime, hm, nowMin, list, LONG, feel, ui, wait } from './lib.js';
+import { kin, flip, answers, goodKin, isLove } from './kin.js';
 import { D, info, put, patch, del, ask, upload, dropMedia, claimCrown, samplesOn } from './store.js';
 import { VENUES, SPOT, IDEAS, PICKS, match, reply, HANGS, nextDow, PEOPLE } from './data.js';
 
@@ -105,7 +106,28 @@ export const byName = (u) => {
   return null;
 };
 
-export async function askFriend(id, stories, key) {
+// what they are to me, and what that makes me: "father.son". Both have to say it before it counts
+export const setKin = (id, c) => {
+  const k = linkId(me(), id);
+  patch('links', k, { r: { [me()]: c } });
+  if (isDemo(id) && kin(c)) setTimeout(() => patch('links', k, { r: { [id]: flip(c) || answers(c)[0] } }), 1200);
+};
+// couples only among people of the same age group
+export const kinOk = (id, c) => goodKin(c) && !(isLove(c) && !!P(id).adult !== !!my()?.adult);
+// "c" is what they are to me, if I said so
+export async function askFriend(id, stories, key, c) {
+  const say = kinOk(id, c) ? c : '',
+    r = await ask1(id, stories, key, say);
+  if (say && r !== 'sent' && r !== 'quiet') {
+    // right after joining this phone may not have heard of the friendship yet
+    (async () => {
+      for (let i = 0; i < 100 && !isFriend(id); i++) await wait(200);
+      if (isFriend(id)) setKin(id, say);
+    })();
+  }
+  return r;
+}
+async function ask1(id, stories, key, c) {
   const l = linkOf(id);
   if (l?.ok) {
     const s = [...new Set([...l.s, ...stories])];
@@ -123,16 +145,18 @@ export async function askFriend(id, stories, key) {
   }
   if (l) {
     patch('links', l.id, { s: [...new Set([...l.s, ...stories])], ...(key && { k: key }) });
+    if (c) patch('links', l.id, { r: { [me()]: c } });
     return 'sent';
   }
   const [a, b] = [me(), id].sort(),
-    x = { a, b, by: me(), ok: false, s: stories, at: Date.now(), ...(key && { k: key }) };
+    x = { a, b, by: me(), ok: false, s: stories, at: Date.now(), ...(key && { k: key }), ...(c && { r: { [me()]: c } }) };
   if (isDemo(id)) {
     put('links', `${a}~${b}`, { ...x, demo: true });
     setTimeout(() => {
       const n = linkOf(id);
       if (n && !n.ok) {
         patch('links', n.id, { ok: true, okAt: Date.now() });
+        if (c) patch('links', n.id, { r: { [id]: flip(c) } });
         toast(`${P(id).n} said yes 🎉`);
         blip('win');
       }
@@ -145,12 +169,18 @@ const nowFriends = (id) => {
   setTimeout(() => toast(`You and ${P(id).n} are friends`), 250); // only now I get to see the name
 };
 export const accept = (id, more = []) => {
-  const l = D.links.get(id);
+  const l = D.links.get(id),
+    from = l.a === me() ? l.b : l.a,
+    // they said what I am to them, and I say yes to that too. Or they came with a link I made for exactly that person
+    c = flip(l.r?.[from]) || D.me.get('invite')?.r?.[l.k]?.c;
   patch('links', id, { ok: true, okAt: Date.now(), s: [...new Set([...l.s, ...more])], ...(l.k && { k: null }) });
-  nowFriends(l.a === me() ? l.b : l.a);
+  if (kinOk(from, c)) setKin(from, c);
+  nowFriends(from);
 };
 // On our own server and on Firebase my invite link carries a key that only I hand out. Whoever comes with it is my friend at once
-export const inviteLink = (g) => {
+// A link for one person can carry who we are to each other: whoever opens my link for my father is my father
+export const inviteLink = (g, c) => {
+  if (goodKin(c) && flip(c)) return kinLink(c);
   if (g) patch('me', 'invite', { g: { [g]: Date.now() } }); // whoever comes with it may join this group
   const old = D.me.get('invite');
   if (info.fire) {
@@ -162,6 +192,34 @@ export const inviteLink = (g) => {
     }
   } else if (!old?.k) patch('me', 'invite', { k: rid(10) });
   return `${info.link}-${my().u}-${D.me.get('invite').k}${g ? '-' + g : ''}`;
+};
+const kinLink = (c) => {
+  let k = D.me.get('invite')?.k;
+  if (info.fire) {
+    const made = Object.entries(D.me.get('invite')?.r || {}).find(([, x]) => x.c === c && Date.now() - x.at < 4 * 864e5);
+    k = made?.[0];
+    if (!k) {
+      k = rid(18);
+      info.fire.newKey(k).catch((e) => console.warn('Life:', e?.code));
+      patch('me', 'invite', { r: { [k]: { c, at: Date.now() } } });
+    }
+  } else if (!k) patch('me', 'invite', { k: (k = rid(10)) });
+  return `${info.link}-${my().u}-${k}~${c}`;
+};
+// people who came with one of those links: I say my half too
+const byKin = () => {
+  const r = D.me.get('invite')?.r || {};
+  return [...D.links].filter(([, l]) => l.ok && r[l.k] && l.by !== me() && (l.a === me() || l.b === me()) && l.r?.[me()] === undefined);
+};
+export const kinKeys = () =>
+  byKin()
+    .map(([id]) => id)
+    .join();
+export const kinIn = () => {
+  for (const [, l] of byKin()) {
+    const c = D.me.get('invite').r[l.k].c;
+    if (kinOk(l.by, c)) setKin(l.by, c);
+  }
 };
 const letInAlready = new Set(); // news from the server can be a moment behind, so nobody gets announced twice
 const joining = () =>
