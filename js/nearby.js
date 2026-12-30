@@ -6,6 +6,7 @@ import {
   useRef,
   dkey,
   daysBetween,
+  dayName,
   dow,
   addDays,
   plural,
@@ -21,8 +22,8 @@ import {
   LONG,
 } from './lib.js';
 import { Icon } from './art.js';
-import { D, info, patch } from './store.js';
-import { me, my, G, myGroups, isDemo, say, plansMine, over, rsvp, seen, markSeen, inviteLink } from './model.js';
+import { D, info, patch, put, del } from './store.js';
+import { nameOf, newId, paidAt, me, my, G, myGroups, isDemo, say, plansMine, over, rsvp, seen, markSeen, inviteLink } from './model.js';
 import { TOPICS, KINDS, topic, search } from './topics.js';
 import { DEALS, FRESH } from './deals.js';
 import { pricesFor } from './prices.js';
@@ -107,6 +108,7 @@ async function places(t, p) {
           n: e.tags.name,
           p: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon],
           web: e.tags.website || e.tags['contact:website'],
+          city: e.tags['addr:city'] || '',
           fee: e.tags.fee === 'no' ? 'Free' : /\d/.test(e.tags.charge || '') ? cut(e.tags.charge, 24) : '',
           st: e.tags['addr:street'] ? `${e.tags['addr:street']} ${e.tags['addr:housenumber'] || ''}`.trim() : e.tags['addr:city'],
         }))
@@ -129,9 +131,31 @@ const withPrices = (l, t, p) => {
       .map(({ x, d }) => ({ n: x.n, d, mine: true, pr: x, q: x.n + (x.n.includes('WOOP') ? ' Ljubljana' : '') }));
   return [...out, ...rest].sort((a, b) => a.d - b.d).slice(0, 16);
 };
-const Price = ({ x, plan }) =>
-  html`<${Sheet} title=${x.n}><div class="prices">${x.l.map(([a, b]) => html`<div key=${a}><span>${a}</span><b>${b}</b></div>`)}</div>${x.note && html`<p>${x.note}</p>`}<button class="go" onClick=${() => plan(x.n)}>Plan it</button><small><a href=${x.url} target="_blank" rel="noopener noreferrer">Where this is from</a>, last checked ${+x.seen.slice(8)}. ${+x.seen.slice(5, 7)}. Prices can change, so look before you go.</small><//>`;
-function Places({ t, plan }) {
+// everybody's own prices. This works in any town, because it only needs one of you to have been there
+const same = (o, p) => p.t.toLowerCase() === o.n.slice(0, 40).trim().toLowerCase() && dist(o.p || o.pr.at, p.p) < 2000;
+const paid = (o) => paidAt().filter((p) => same(o, p));
+// near home the word for "price" is a different one
+const words = ([a, o]) => (a > 42.3 && a < 46.9 && o > 13.3 && o < 19.5 ? 'cijena cena' : 'price');
+function Paid({ o, id, plan }) {
+  const [c, setC] = useState(''),
+    [w, setW] = useState(''),
+    l = paid(o),
+    at = o.p || o.pr.at;
+  const save = () => {
+    put('plans', newId(false), { by: me(), at: Date.now(), g: id, pin: 'price', t: o.n.slice(0, 40).trim(), p: at, cost: c.trim(), why: w.trim() });
+    blip('win');
+    setC('');
+    setW('');
+    toast('Saved. Your group sees it too');
+  };
+  return html`<${Sheet} title=${o.n}>${l.length > 0 && html`<div class="prices">${l.slice(0, 12).map((x) => html`<div key=${x.id}><span>${x.why || 'Price'}<small>${nameOf(x.by)}, ${dayName(dkey(new Date(x.at)))}</small></span><b>${x.cost}</b>${x.by === me() && html`<button class="ico" aria-label=${`Remove ${x.cost}`} onClick=${() => del('plans', x.id)}><${Icon} n="close" size=${20} /></button>`}</div>`)}</div>`}
+    <a class="soft btn withicon" style="display:flex;min-height:3rem" target="_blank" rel="noopener noreferrer" href=${`https://www.google.com/search?q=${encodeURIComponent(`${o.n} ${o.city || ''} ${words(at)}`.replace(/\s+/g, ' '))}`}><${Icon} n="search" size=${22} /> Look up the price</a>
+    <div class="card soft stack tight"><b>${l.length ? 'Add another price' : 'Know what it costs? Tell your group'}</b><div class="row two"><div><label for="pcost">Price</label><input id="pcost" class="fld" maxlength="16" placeholder="€7" value=${c} onInput=${(e) => setC(e.target.value)} /></div><div><label for="pwhat">For what?</label><input id="pwhat" class="fld" maxlength="40" placeholder="Student ticket" value=${w} onInput=${(e) => setW(e.target.value)} /></div></div><button class="go" disabled=${!/\d|free|gratis|brezpla|bespla/i.test(c)} onClick=${save}>Save the price</button></div>
+    ${o.pr && html`<button class="soft" onClick=${() => openSheet(Price, { x: o.pr, plan, o, id })}>All prices from their page</button>`}<button class="soft" onClick=${() => plan(o.n)}>Plan it</button><//>`;
+}
+const Price = ({ x, plan, o, id }) =>
+  html`<${Sheet} title=${x.n}><div class="prices">${x.l.map(([a, b]) => html`<div key=${a}><span>${a}</span><b>${b}</b></div>`)}</div>${x.note && html`<p>${x.note}</p>`}<button class="go" onClick=${() => plan(x.n)}>Plan it</button><button class="soft" onClick=${() => openSheet(Paid, { o, id, plan })}>Different now? Add the new price</button><small><a href=${x.url} target="_blank" rel="noopener noreferrer">Where this is from</a>, last checked ${+x.seen.slice(8)}. ${+x.seen.slice(5, 7)}. Prices can change, so look before you go.</small><//>`;
+function Places({ t, plan, id }) {
   const [l, set] = useState(null),
     [st, setSt] = useState('');
   const find = async () => {
@@ -158,8 +182,8 @@ function Places({ t, plan }) {
     return html`<button class="soft withicon" disabled=${!!st} onClick=${find}><${Icon} n="pin" size=${22} /> ${st || 'Find places near me'}</button>`;
   return html`<h3>Near you</h3>${!l.length && html`<p>Nothing on the map within 40 km.</p>`}${l.map(
     (x) =>
-      html`<div class="placecard" key=${x.n + x.d}><div class="between"><span><b>${x.n}</b><small>${[x.mine ? `about ${Math.max(1, Math.round(x.d / 1000))} km` : metres(x.d), x.st].filter(Boolean).join(', ')}</small></span>${x.pr ? html`<button class="deal" aria-label=${`Prices for ${x.n}`} onClick=${() => openSheet(Price, { x: x.pr, plan })}>${x.pr.from}</button>` : x.fee ? html`<span class="deal">${x.fee}</span>` : html`<small class="noprice">No price yet</small>`}</div><div class="row"><button class="soft mini" onClick=${() => plan(x.n)}>Plan it</button>${x.pr && html`<button class="soft mini" onClick=${() => openSheet(Price, { x: x.pr, plan })}>Prices</button>`}<a class="soft mini btn" target="_blank" rel="noopener noreferrer" href=${/^https?:\/\//.test(x.web || '') ? x.web : `https://www.google.com/maps/search/?api=1&query=${x.q ? encodeURIComponent(x.q) : `${x.p[0]},${x.p[1]}`}`}>${/^https?:\/\//.test(x.web || '') ? 'Site' : 'Map'}</a></div></div>`,
-  )}<small>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Tap a price to see all of them. Check if they're open before you go.</small>`;
+      html`<div class="placecard" key=${x.n + x.d}><div class="between"><span><b>${x.n}</b><small>${[x.mine ? `about ${Math.max(1, Math.round(x.d / 1000))} km` : metres(x.d), x.st].filter(Boolean).join(', ')}</small></span>${paid(x)[0] && !(x.pr && paid(x)[0].at < Date.parse(x.pr.seen)) ? html`<button class="deal" aria-label=${`Prices for ${x.n}`} onClick=${() => openSheet(Paid, { o: x, id, plan })}>${paid(x)[0].cost}</button>` : x.pr ? html`<button class="deal" aria-label=${`Prices for ${x.n}`} onClick=${() => openSheet(Price, { x: x.pr, plan, o: x, id })}>${x.pr.from}</button>` : x.fee ? html`<button class="deal" aria-label=${`Prices for ${x.n}`} onClick=${() => openSheet(Paid, { o: x, id, plan })}>${x.fee}</button>` : html`<button class="soft mini" onClick=${() => openSheet(Paid, { o: x, id, plan })}>Price?</button>`}</div><div class="row"><button class="soft mini" onClick=${() => plan(x.n)}>Plan it</button>${x.pr && html`<button class="soft mini" onClick=${() => openSheet(Price, { x: x.pr, plan, o: x, id })}>Prices</button>`}<a class="soft mini btn" target="_blank" rel="noopener noreferrer" href=${/^https?:\/\//.test(x.web || '') ? x.web : `https://www.google.com/maps/search/?api=1&query=${x.q ? encodeURIComponent(x.q) : `${x.p[0]},${x.p[1]}`}`}>${/^https?:\/\//.test(x.web || '') ? 'Site' : 'Map'}</a></div></div>`,
+  )}<small>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Tap a price to see all of them, or "Price?" to look it up and add it. Check if they're open before you go.</small>`;
 }
 export function TopicSheet({ id }) {
   const g = G(id),
@@ -181,7 +205,7 @@ export function TopicSheet({ id }) {
       }}>Tell the group</button></div><small><a href=${d.url} target="_blank" rel="noopener noreferrer">Their page</a>, last checked ${+d.seen.slice(8)}. ${+d.seen.slice(5, 7)}. Prices can change, so look before you go.</small></div>`,
   )}
     ${!l.length && html`<p>No offers for this right now.</p>`}
-    <${Places} t=${t} plan=${plan} />
+    <${Places} t=${t} plan=${plan} id=${id} />
     <button class="soft" onClick=${() => openSheet(PickTopic, { id })}>Change what this group is about</button><//>`;
 }
 // the line on top of a group's chat

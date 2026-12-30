@@ -602,7 +602,25 @@ export const pinsOf = (g) => {
   const no = blocked();
   return [...D.plans]
     .map(([id, p]) => ({ ...p, id }))
-    .filter((p) => p.pin && !p.off && (g ? p.g === g : true) && G(p.g)?.m.includes(me()) && G(p.g).m.includes(p.by) && real(p) && !no.includes(p.by))
+    .filter(
+      (p) =>
+        p.pin &&
+        p.pin !== 'price' &&
+        !p.off &&
+        (g ? p.g === g : true) &&
+        G(p.g)?.m.includes(me()) &&
+        G(p.g).m.includes(p.by) &&
+        real(p) &&
+        !no.includes(p.by),
+    )
+    .sort((a, b) => b.at - a.at);
+};
+// what people in my groups paid somewhere, the newest first
+export const paidAt = () => {
+  const no = blocked();
+  return [...D.plans]
+    .map(([id, p]) => ({ ...p, id }))
+    .filter((p) => p.pin === 'price' && !p.off && G(p.g)?.m.includes(me()) && G(p.g).m.includes(p.by) && real(p) && !no.includes(p.by))
     .sort((a, b) => b.at - a.at);
 };
 const pinWho = (id, u) => (isDemo(id) && u === me() ? 'demo.me' : u);

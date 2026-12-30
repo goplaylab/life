@@ -211,6 +211,12 @@ const SHAPE = {
       t = str(v.t, 40).trim();
     if (!t || !id(v.by) || !(g || m.length)) return null;
     // something pinned on top of a chat
+    // what somebody in a group paid at a place
+    if (v.pin === 'price') {
+      const p = place(v.p),
+        cost = str(v.cost, 16).trim();
+      return g && p && cost ? { t, g, pin: 'price', by: v.by, at: time(v.at), p, cost, why: str(v.why, 40).trim() } : null;
+    }
     if (v.pin) {
       const pin = one(v.pin, ['box', 'poll', 'bring', 'count', 'note']),
         l = arr(v.l, 12, (x) => str(x, 40).trim()),

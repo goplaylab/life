@@ -3204,6 +3204,12 @@ button.deal {
   padding: 0.55rem 0;
   border-bottom: 2px solid var(--soft);
 }
+.prices small {
+  display: block;
+}
+.prices > div > span {
+  flex: 1;
+}
 .prices b {
   flex: none;
   text-align: right;

@@ -434,7 +434,7 @@ function tell(me, c, id, old, neu) {
         { title: `You and ${nameFor(other, me)} are friends`, body: 'Do something together this week?', tag: 'friends', go: ['friends'] },
         me,
       );
-  } else if (c === 'plans' && !old) {
+  } else if (c === 'plans' && !old && neu.pin !== 'price') {
     for (const u of neu.g ? col('groups').get(neu.g)?.m || [] : neu.m || [])
       if (mayRead(u, c, id, neu))
         notify(
