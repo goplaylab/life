@@ -86,6 +86,7 @@ const SHAPE = {
       at: time(v.at),
       c: int(v.c, 0, 9),
       ...(v.n && !v.dm && { n: str(v.n, 40) }), // what they do together, see topics.js
+      ...(v.d && !v.dm && { d: arr(v.d, 80, (x) => str(x, 40)) }), // what they already did, for "Something new"
       ...(v.a && !v.dm && { a: arr(v.a, 11, (x) => str(x, 40)) }),
       ...(v.dm === true && { dm: true }),
     };

@@ -1,9 +1,10 @@
-// Play: hide and seek on the sample city, and three party games that work on one phone.
+// Play: quick games for 2 to 4 (duels.js), hide and seek on the sample city, and three party games that work on one phone.
 import { html, useState, useEffect, useRef, useMemo, ui, bump, go, toast, blip, confetti, shuffle, plural, useAwake } from './lib.js';
 import { Icon, City, FaceAt, Tile } from './art.js';
 import { me, my, myGroups, groupName, nameOf } from './model.js';
 import { PLACES, MISSIONS, HUNT, PEOPLE } from './data.js';
 import { info } from './store.js';
+import { Duels } from './duels.js';
 import { Seek, SeekCall, canSeek, canMap, Streets, Thanks, flat, gps, here, follow } from './seek.js';
 
 const NAME = { hs: 'Hide and seek', spy: 'Spy', mission: 'Secret missions', hunt: 'Photo hunt' };
@@ -13,7 +14,7 @@ export function Play() {
   if (k === 'hs') return canSeek() && !ui.demo ? html`<${Seek} />` : html`<${HideSeek} />`;
   if (k) return html`<${Party} k=${k} key=${k} />`;
   ui.demo = false;
-  return html`<div class="stack play">${canSeek() && html`<${SeekCall} />`}<div class="tiles">${[
+  return html`<div class="stack play">${canSeek() && html`<${SeekCall} />`}<${Duels} /><h2>For the whole group</h2><div class="tiles">${[
     ['hs', 'Hide and seek', canSeek() ? 'For real, with GPS' : canMap() ? 'On your real streets' : 'The city is the board'],
     ['spy', 'Spy', 'One of you has no idea'],
     ['mission', 'Secret missions', "Do it, don't get caught"],

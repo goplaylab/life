@@ -63,6 +63,7 @@ import {
   heart,
   heartsOf,
 } from './model.js';
+import { SomethingNew } from './new.js';
 import { CHECK } from './data.js';
 import { hear, realPlan, err, halt } from './buddy.js';
 import { shrink } from './media.js';
@@ -284,7 +285,7 @@ function BuddyCard({ g }) {
 // the group's own activities, and a way to add one
 function Choices({ id, onPick, on }) {
   const l = choices(id);
-  return html`<div class="opts n3 acts">${l.map(([k, t, e, i]) => html`<button class="withicon" key=${k} aria-pressed=${on === undefined ? undefined : String(on === k)} onClick=${() => onPick(k)}>${e ? html`<span class="emo">${e}</span>` : html`<${Icon} n=${i} size=${22} />`}${t}</button>`)}${!isDemo(id) && html`<button class="withicon" onClick=${() => openSheet(PickActs, { id })}><${Icon} n="plus" size=${22} />${l.length ? 'Add' : 'Add an activity'}</button>`}</div>`;
+  return html`<div class="opts n3 acts">${l.map(([k, t, e, i]) => html`<button class="withicon" key=${k} aria-pressed=${on === undefined ? undefined : String(on === k)} onClick=${() => onPick(k)}>${e ? html`<span class="emo">${e}</span>` : html`<${Icon} n=${i} size=${22} />`}${t}</button>`)}${!isDemo(id) && html`<button class="withicon" onClick=${() => openSheet(PickActs, { id })}><${Icon} n="plus" size=${22} />${l.length ? 'Add' : 'Add an activity'}</button><button class="withicon" onClick=${() => openSheet(SomethingNew, { id })}><span class="emo">🎲</span>Something new</button>`}</div>`;
 }
 const choose = (g, k) => {
   blip('win');

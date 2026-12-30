@@ -11,6 +11,7 @@ import { NewPin } from './pins.js';
 import { Together, bondLine } from './bonds.js';
 import { Invite, EditMe, Activity } from './settings.js';
 import { canShow } from './map.js';
+import { DUELS, openDuel } from './duels.js';
 import { TopicSheet } from './nearby.js';
 import { ui } from './lib.js';
 
@@ -73,6 +74,13 @@ const places = () => [
       ],
       ['repeat', 'New routine', 'The same every week', 'weekly gym', sheet(NewPlan, { weekly: true })],
       ['plan', 'My week', '', 'calendar plans year wishes', to('plan', null)],
+      ...DUELS.map((x) => [
+        'play',
+        x.n,
+        `Game for ${x.np.length > 1 ? `${x.np[0]} to ${x.np.at(-1)}` : 2} on one phone`,
+        'game duel two player ' + x.k,
+        () => (go('play'), openDuel(x.k)),
+      ]),
       ['hand', 'Hide and seek', '', 'game gps', to('play', 'hs')],
       ['eye', 'Spy', '', 'game party', to('play', 'spy')],
       ['lock', 'Secret missions', '', 'game party', to('play', 'mission')],

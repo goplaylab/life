@@ -238,7 +238,7 @@ export function TopicSheet({ id, k: k0 }) {
   )}
     ${!l.length && t.o.length > 0 && html`<p>No offers for this right now.</p>`}<button class="go withicon" onClick=${() => plan('')}><${Icon} n="plan" size=${22} /> Plan ${t.n}</button>
     <${Places} key=${t.k} t=${t} plan=${plan} id=${id} />
-    <button class="soft" onClick=${() => openSheet(PickActs, { id })}>Add or change activities</button><//>`;
+    <button class="soft" onClick=${() => import('./new.js').then((m) => openSheet(m.SomethingNew, { id }))}>🎲 Something new, never done before</button><button class="soft" onClick=${() => openSheet(PickActs, { id })}>Add or change activities</button><//>`;
 }
 // the line on top of a group's chat
 export function TopicBar({ g }) {
@@ -286,6 +286,14 @@ export function ActsField({ value, onChange }) {
       if (l[0]) add(l[0].k);
       else if (own) add('~' + w);
     }} />
+    ${
+      !has.length &&
+      !w &&
+      html`<button class="soft" onClick=${() => {
+        blip();
+        onChange(['eating-out', 'drinks', 'cinema', 'just-hanging-out']);
+      }}>👥 Normal friends: food, drinks, cinema</button>`
+    }
     ${(l.length > 0 || own) && html`<div class="chips topics">${l.map((x) => html`<button class="chip" key=${x.k} onClick=${() => add(x.k)}>${x.e} ${x.n}</button>`)}${own && html`<button class="chip" onClick=${() => add('~' + w)}>✨ Add "${w}"</button>`}</div>`}
     ${!w && html`<div class="chips scrollx" role="group" aria-label="All ${TOPICS.length} activities">${KINDS.map((k) => html`<button class="chip" key=${k} aria-pressed=${String(kind === k)} onClick=${() => setKind(kind === k ? '' : k)}>${k}</button>`)}</div>`}</div>`;
 }

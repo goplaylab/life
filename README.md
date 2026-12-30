@@ -19,6 +19,8 @@
 - **Moments:** photos, stories and videos for friends only. The feed has an end. Group photos can stay locked until the next morning.
 - **Notifications:** only when a friend needs you, if you want them at all.
 - **Friends:** people who fit your answers, who is free right now, and a map of who knows who.
+- **Something new:** the bot finds things your group has never planned, for this time of year, and lets everybody vote.
+- **Quick games:** 16 games for 2 to 4 people around one phone, from karts and tanks to air hockey and four in a row.
 - **Play:** hide and seek across the city with GPS, a shrinking border and a ping every few minutes. And spy, secret missions and photo hunt for one phone on the table.
 - **Settings:** five colours, day and night, bigger text, sounds, a daily limit, who can find you, download or delete everything.
 
